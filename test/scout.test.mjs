@@ -96,3 +96,32 @@ test('one huge game cannot carry a line the player rarely clears', () => {
   const r = X.rateProp({ log: carries.map((v) => ({ s: { rushingAttempts: v } })), typeId: 11, line: 5.5, opp: null, lg: {} });
   assert.ok(r.pOver < r.pModel, 'hit rate pulls the estimate down');
 });
+
+test('spotlight: only players whose evidence all lines up, two at most', () => {
+  const yards = [95, 88, 92, 70, 85, 60, 80, 75, 66, 72]; // rising, clears 70.5 in 8 of 10
+  const log = yards.map((v, i) => ({ s: { receivingYards: v, receivingTargets: i < 3 ? 10 : 7 } }));
+  const r = X.rateProp({ log, typeId: 13, line: 70.5, opp: { passYds: 250 }, lg: { passYds: 220 } });
+  const base = { r, typeId: 13, log, pos: 'WR', injury: null, implied: 26 };
+  const star = X.shineCase(base);
+  assert.ok(star.qualifies, JSON.stringify(star.checks));
+  assert.equal(star.backed, 4);
+  // Any gate failing knocks them out, however good the rest looks.
+  assert.ok(!X.shineCase({ ...base, injury: { status: 'Questionable' } }).qualifies);
+  // A small catches line is never a "big night", even when everything else agrees.
+  const recLog = log.map((x) => ({ s: { ...x.s, receptions: 4 } }));
+  const small = X.rateProp({ log: recLog, typeId: 14, line: 2.5, opp: null, lg: {} });
+  assert.ok(!X.shineCase({ ...base, r: small, typeId: 14, log: recLog }).qualifies);
+  // No momentum (form and usage both falling) means no spotlight.
+  const fading = yards.slice().reverse().map((v, i) => ({ s: { receivingYards: v, receivingTargets: i < 3 ? 5 : 9 } }));
+  const rf = X.rateProp({ log: fading, typeId: 13, line: 70.5, opp: { passYds: 250 }, lg: { passYds: 220 } });
+  assert.ok(!X.shineCase({ ...base, r: rf, log: fading }).qualifies);
+
+  // Two players at most, one line each.
+  const mk = (pid, score, qualifies) => ({ pid, score, qualifies, clean: true });
+  const out = X.pickSpotlight([mk('a', 0.9, true), mk('a', 0.95, true), mk('b', 0.8, true), mk('c', 0.85, true), mk('d', 0.99, false)]);
+  assert.deepEqual(out.picks.map((c) => [c.pid, c.score]), [['a', 0.95], ['c', 0.85]]);
+  assert.deepEqual(out.closest, []);
+  const none = X.pickSpotlight([mk('x', 0.7, false), mk('y', 0.8, false), mk('z', 0.6, false)]);
+  assert.deepEqual(none.picks, []);
+  assert.deepEqual(none.closest.map((c) => c.pid), ['y', 'x']);
+});

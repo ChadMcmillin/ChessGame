@@ -34,8 +34,11 @@ function normTeam(q) {
 }
 export function normGame(e) {
   const c = e.competitions[0], st = c.status?.type || {};
+  const o = (c.odds || [])[0], num = (x) => (typeof x === 'number' && isFinite(x) ? x : null);
   return {
     id: e.id, date: e.date, state: st.state, detail: st.shortDetail || '',
+    // DraftKings' game total and the home team's spread, for each side's expected points.
+    lines: { total: num(o?.overUnder), spreadHome: num(o?.spread) },
     home: normTeam(c.competitors.find((x) => x.homeAway === 'home')),
     away: normTeam(c.competitors.find((x) => x.homeAway === 'away')),
   };
@@ -288,4 +291,61 @@ export async function pool(items, limit, fn) {
   let i = 0;
   const worker = async () => { while (i < items.length) { const it = items[i++]; try { await fn(it); } catch {} } };
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+}
+
+// ---------- spotlight: the one or two players whose night it is ----------
+// Points a team is expected to score, from the game total and spread.
+export function impliedPoints(g, teamId) {
+  const { total, spreadHome } = g?.lines || {};
+  if (total == null || spreadHome == null) return null;
+  return teamId === g.home.id ? (total - spreadHome) / 2 : (total + spreadHome) / 2;
+}
+const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
+const USAGE = {
+  QB: ['Pass attempts', (s) => s.passingAttempts || 0],
+  RB: ['Carries + targets', (s) => (s.rushingAttempts || 0) + (s.receivingTargets || 0)],
+  WR: ['Targets', (s) => s.receivingTargets || 0],
+};
+USAGE.TE = USAGE.WR;
+
+/**
+ * Build the case that a player clears a line tonight. Every check is independent evidence:
+ * the three gates (chance, track record, health) must all pass, and at least two of the four
+ * supporting signals (trend, usage, matchup, game script) must agree before a player is spotlighted.
+ * r: rateProp() result. log: parseLog() rows. injury: {status} or null. implied: team points or null.
+ */
+export function shineCase({ r, typeId, log, pos, injury, implied, oppAbbr = 'Opponent', family = 'this stat' }) {
+  const [uLabel, use] = USAGE[pos] || USAGE.WR, u = (log || []).map((x) => use(x.s));
+  const u3 = avg(u.slice(0, 3)), uAll = avg(u), f1 = (v) => (Math.round(v * 10) / 10).toString();
+  const dv = r.oppRaw - 1;
+  const gates = [
+    { k: 'chance', ok: r.pOver >= 0.62, text: `${Math.round(r.pOver * 100)}% chance to clear ${r.line}, projecting ${f1(r.proj)}` },
+    { k: 'history', ok: r.n >= 5 && r.hits / r.n >= 0.7 && r.hits5 >= 3, text: `Cleared ${r.line} in ${r.hits} of ${r.n} games, ${r.hits5} of the last ${r.n5}` },
+    { k: 'health', ok: !injury, text: injury ? `On the injury report: ${injury.status}` : 'Not on the injury report' },
+  ];
+  const support = [
+    { k: 'trend', ok: r.recent >= r.season, text: `Last 4 games average ${f1(r.recent)}, season ${f1(r.season)}` },
+    { k: 'usage', ok: uAll > 0 && u3 >= uAll, text: `${uLabel}: ${f1(u3)} a game over the last 3, season ${f1(uAll)}` },
+    { k: 'matchup', ok: dv >= 0.03, text: Math.abs(dv) < 0.03 ? `${oppAbbr} is about average against ${family}` : `${oppAbbr} allows ${Math.round(Math.abs(dv) * 100)}% ${dv > 0 ? 'more' : 'fewer'} ${family} than average` },
+  ];
+  if (implied != null) support.push({ k: 'script', ok: implied >= 23, text: `Team expected to score ${f1(implied)} points` });
+  const backed = support.filter((c) => c.ok).length;
+  // A big night means yards, or a real target load: not clearing 2.5 catches.
+  const headline = YARDS.has(Number(typeId)) || (Number(typeId) === 14 && r.line >= 4.5);
+  const clean = !r.suspect && !r.fringe && headline;
+  // Momentum: their form or their usage has to be rising into this game.
+  const momentum = support[0].ok || support[1].ok;
+  const qualifies = clean && gates.every((c) => c.ok) && backed >= 2 && momentum;
+  // Ranked by the chance itself, plus a little for each extra signal that agrees.
+  const score = r.pOver + 0.03 * backed + (clean ? 0 : -1) + gates.filter((c) => c.ok).length * 0.02;
+  return { qualifies, clean, score, checks: [...gates, ...support], backed, of: support.length };
+}
+
+// From every rated line, pick at most `max` different players: their single strongest line each.
+export function pickSpotlight(cases, max = 2) {
+  const best = new Map();
+  for (const c of cases) if (!best.has(c.pid) || best.get(c.pid).score < c.score) best.set(c.pid, c);
+  const all = [...best.values()].sort((a, b) => b.score - a.score);
+  const picks = all.filter((c) => c.qualifies).slice(0, max);
+  return { picks, closest: picks.length ? [] : all.filter((c) => c.clean).slice(0, max) };
 }
