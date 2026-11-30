@@ -156,8 +156,8 @@ const PSNAP = [[["3052587","Baker Mayfield","TB",8,207.5],["4685720","Bryce Youn
 const SEED = ['n14|spread|home','n11|ml|home','n1|p:3139477:8|over'];
 const TN = {8:'Pass Yds',9:'Completions',10:'Pass TDs',16:'Pass Att',15:'INTs',11:'Carries',12:'Rush Yds',13:'Rec Yds',14:'Receptions',18:'Pass+Rush Yds',20:'Rush+Rec Yds',31:'Anytime TD'};
 const TORDER = [8,18,10,9,16,15,12,11,20,13,14,31];
-// The Odds API market -> prop type. Ten markets, one credit each per game pull.
-const OMK = {player_pass_yds:8,player_pass_tds:10,player_pass_completions:9,player_pass_attempts:16,player_rush_yds:12,player_rush_attempts:11,player_reception_yds:13,player_receptions:14,player_rush_reception_yds:20,player_anytime_td:31};
+// The Odds API market -> prop type. Each market costs one credit per game, so only the open tab is priced.
+const OMK = {player_pass_yds:8,player_pass_tds:10,player_pass_completions:9,player_pass_attempts:16,player_rush_yds:12,player_rush_attempts:11,player_reception_yds:13,player_receptions:14,player_rush_reception_yds:20,player_anytime_td:31,player_pass_interceptions:15,player_pass_rush_yds:18};
 const PROPS = {};
 
 const dec = a => a > 0 ? 1 + a/100 : 1 + 100/-a;
@@ -277,43 +277,84 @@ function renderGames() {
   document.getElementById('targets').innerHTML = [150, 300, 600, 1000, 2500].map(v => `<button class="chip" data-t="${v}">+${v}</button>`).join('');
 }
 
+function propTypes(g) {
+  const P = PROPS[g.id], ts = TORDER.filter(t => P.rows.some(r => r.t === t) || (t === 31 && live && getKey()));
+  return {ts, cur: ts.includes(S.ptype[g.id]) ? S.ptype[g.id] : ts[0]};
+}
 function propPanel(g) {
   const P = PROPS[g.id];
   if (!P || P.st === 'loading') return `<div class="props"><p class="pnote">Loading DraftKings props…</p></div>`;
-  const keyForm = live && P.src !== 'dk' ? `<form class="keyf" data-keyform><input name="k" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Odds API key for DraftKings prices" aria-label="Odds API key"><button class="btn">Save</button></form>` : '';
-  if (!P.rows?.length) return `<div class="props"><p class="pnote">${esc(P.msg || "DraftKings hasn't posted player props for this game yet. They usually go up a few days before kickoff.")}</p></div>`;
-  const types = TORDER.filter(t => P.rows.some(r => r.t === t)), cur = types.includes(S.ptype[g.id]) ? S.ptype[g.id] : types[0];
+  const keyForm = live && !getKey() ? `<form class="keyf" data-keyform><input name="k" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Odds API key for DraftKings prices" aria-label="Odds API key"><button class="btn">Save</button></form>` : '';
+  const {ts: types, cur} = propTypes(g);
+  if (!types.length) return `<div class="props"><p class="pnote">${esc(P.msg || "DraftKings hasn't posted player props for this game yet. They usually go up a few days before kickoff.")}</p></div>`;
   const btn = (r, side) => { const key = `${g.id}|p:${r.pid}:${r.t}|${side}`, on = S.legs.some(x => x.key === key), pr = side === 'over' ? r.over : side === 'under' ? r.under : r.yes;
     return `<button class="pick${on ? ' on' : ''}" data-k="${esc(key)}" aria-pressed="${on}">${side === 'yes' ? 'Yes' : (side === 'over' ? 'O ' : 'U ') + esc(r.line)}<span>${pr == null ? 'price?' : esc(fA(pr))}</span></button>`; };
-  const rows = P.rows.filter(r => r.t === cur).map(r => `<div class="prow"><span class="pname">${esc(r.name)}<small>${esc(r.team || '')}${r.t === 31 ? '' : ` · ${esc(TN[r.t])}`}</small></span>${cur === 31 ? btn(r, 'yes') + '<span></span>' : btn(r, 'over') + btn(r, 'under')}</div>`).join('');
-  const note = P.src === 'dk' ? `DraftKings lines and prices via The Odds API${P.at ? ' · ' + esc(new Date(P.at).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})) : ''}${P.credits != null ? ` · ${esc(P.credits)} credits left` : ''}.${P.msg ? ' ' + esc(P.msg) : ''}`
-    : `DraftKings' current lines${P.src === 'snap' ? ' as of Nov 30' : ''}. The free feed has no prop prices, so these legs use −110 until you type DraftKings' price on the slip${live ? ', or add an Odds API key to pull them' : ''}.${P.msg ? ' ' + esc(P.msg) : ''}`;
-  return `<div class="props"><div class="tchips">${types.map(t => `<button class="chip${t === cur ? ' on' : ''}" data-ptype="${t}" data-g="${esc(g.id)}">${esc(TN[t])}</button>`).join('')}</div>${rows}<p class="pnote">${note}</p>${keyForm}</div>`;
+  const list = P.rows.filter(r => r.t === cur && (r.t !== 31 || r.yes != null));
+  const rows = list.map(r => `<div class="prow"><span class="pname">${esc(r.name)}<small>${esc(r.team || '')}${r.t === 31 ? '' : `${r.team ? ' · ' : ''}${esc(TN[r.t])}`}</small></span>${cur === 31 ? btn(r, 'yes') + '<span></span>' : btn(r, 'over') + btn(r, 'under')}</div>`).join('');
+  const pr = P.pr?.[cur], when = t => esc(new Date(t).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}));
+  let note;
+  if (live && getKey()) note = !pr || pr.st === 'loading' ? `Getting DraftKings prices for ${esc(TN[cur])}…`
+    : pr.st === 'err' ? `${esc(pr.msg)} These legs use −110 until you type DraftKings' price on the slip.`
+    : `DraftKings prices for ${esc(TN[cur])} via The Odds API · ${when(pr.at)}${pr.credits != null ? ` · ${esc(pr.credits)} credits left` : ''}. Each stat tab costs 1 credit per game and is reused for 10 minutes.${pr.n ? '' : " DraftKings hasn't priced this market yet."}`;
+  else note = `DraftKings' current lines${P.src === 'snap' ? ' as of Nov 30' : ''}. The free feed has no prop prices, so these legs use −110 until you type DraftKings' price on the slip${live ? ', or add an Odds API key to pull them (1 credit per stat tab you open)' : ''}.`;
+  return `<div class="props"><div class="tchips">${types.map(t => `<button class="chip${t === cur ? ' on' : ''}" data-ptype="${t}" data-g="${esc(g.id)}">${esc(TN[t])}</button>`).join('')}</div>${rows || (cur === 31 && pr?.st === 'loading' ? '' : '<p class="pnote">No players listed for this market yet.</p>')}<p class="pnote">${note}</p>${keyForm}</div>`;
 }
 
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl', CORE = 'https://sports.core.api.espn.com/v2/sports/football/leagues/nfl';
+const ODDS = 'https://api.the-odds-api.com/v4/sports/americanfootball_nfl';
+const MK = Object.fromEntries(Object.entries(OMK).map(([k, t]) => [t, k]));
 const getJ = async u => { const r = await fetch(u, {cache: 'no-store'}); if (!r.ok) throw Object.assign(new Error(r.status), {status: r.status, res: r}); return r; };
 const sortRows = rows => rows.sort((a, b) => TORDER.indexOf(a.t) - TORDER.indexOf(b.t) || (b.line ?? 0) - (a.line ?? 0));
+const nn = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\b(jr|sr|ii|iii|iv)\b/g, '').replace(/[^a-z]/g, '');
+const errMsg = e => e.status === 401 ? 'Your Odds API key was refused.' : e.status === 429 || e.status === 422 ? 'The odds service is out of credits or busy.' : String(e.message || '').length > 4 ? e.message : 'Could not reach the odds service.';
 let oddsEvents = null;
-async function propsFromOddsApi(g, key) {
-  const cacheKey = 'pb:op:' + g.id;
-  try { const c = JSON.parse(localStorage.getItem(cacheKey)); if (c && Date.now() - c.at < 10*6e4) return c; } catch {}
-  const base = 'https://api.the-odds-api.com/v4/sports/americanfootball_nfl';
-  if (!oddsEvents) oddsEvents = await (await getJ(`${base}/events?apiKey=${encodeURIComponent(key)}`)).json();
+// The odds service's list of games is free; it is fetched once and matched by team and kickoff.
+async function oddsEvent(g, key) {
+  if (!oddsEvents) oddsEvents = await (await getJ(`${ODDS}/events?apiKey=${encodeURIComponent(key)}`)).json();
   const last = s => String(s || '').toLowerCase().split(' ').pop();
   const ev = oddsEvents.find(e => Math.abs(Date.parse(e.commence_time) - Date.parse(g.date)) < 36*36e5 && last(e.home_team) === last(g.home.full) && last(e.away_team) === last(g.away.full));
   if (!ev) throw new Error('The odds service has no match for this game yet.');
-  const r = await getJ(`${base}/events/${ev.id}/odds?apiKey=${encodeURIComponent(key)}&regions=us&bookmakers=draftkings&oddsFormat=american&markets=${Object.keys(OMK).join(',')}`);
-  const j = await r.json(), book = (j.bookmakers || []).find(b => b.key === 'draftkings'), map = new Map();
-  for (const m of book?.markets || []) { const t = OMK[m.key]; if (!t) continue;
-    for (const o of m.outcomes || []) { const name = o.description, side = String(o.name || '').toLowerCase(); if (!name) continue;
-      const id = `${name}|${t}`; let row = map.get(id);
-      if (!row) { row = {pid: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), name, team: '', t, line: t === 31 ? null : o.point, over: null, under: null, yes: null}; map.set(id, row); }
-      if (t === 31) { if (side === 'yes') row.yes = o.price; }
-      else if ((side === 'over' || side === 'under') && o.point === row.line) row[side] = o.price; } }
-  const out = {st: 'ok', src: 'dk', rows: sortRows([...map.values()].filter(x => x.t === 31 ? x.yes != null : x.over != null || x.under != null)), at: Date.now(), credits: r.headers.get('x-requests-remaining')};
-  if (out.rows.length) { try { localStorage.setItem(cacheKey, JSON.stringify(out)); } catch {} }
-  return out;
+  return ev;
+}
+// Lay DraftKings' prices for one market over the free lines. DraftKings' own line wins if it has moved.
+function mergePrices(P, t, outs) {
+  const by = new Map();
+  for (const [name, side, point, price] of outs) { if (!name) continue;
+    const k = nn(name), e = by.get(k) || {name, sides: {}};
+    if (t === 31) { if (side === 'yes') e.yes = price; } else if (side === 'over' || side === 'under') (e.sides[point] ||= {})[side] = price;
+    by.set(k, e); }
+  for (const [k, e] of by) {
+    let row = P.rows.find(r => r.t === t && nn(r.name) === k);
+    if (!row) { row = {pid: k, name: e.name, team: '', t, line: null, over: null, under: null, yes: null}; P.rows.push(row); }
+    if (t === 31) { row.yes = e.yes ?? null; continue; }
+    const pts = Object.keys(e.sides).map(Number), pt = pts.includes(row.line) ? row.line : pts.find(x => e.sides[x].over != null && e.sides[x].under != null) ?? pts[0];
+    if (pt == null) continue;
+    row.line = pt; row.over = e.sides[pt].over ?? null; row.under = e.sides[pt].under ?? null;
+  }
+  sortRows(P.rows);
+}
+// One stat type is one market, which the odds service bills as one credit for this game.
+async function priceType(gid, t) {
+  const P = PROPS[gid], g = games.find(x => x.id === gid), key = getKey(), mk = MK[t];
+  if (!live || !key || !g || !P || P.st !== 'ok' || !mk) return;
+  P.pr ||= {};
+  const cur = P.pr[t];
+  if (cur && (cur.st === 'loading' || (cur.at && Date.now() - cur.at < 10*6e4))) return;
+  const ck = `pb:op:${gid}:${t}`; let data = null;
+  try { const c = JSON.parse(localStorage.getItem(ck)); if (c && Date.now() - c.at < 10*6e4) data = c; } catch {}
+  if (!data) {
+    P.pr[t] = {st: 'loading'}; renderGames();
+    try {
+      const ev = await oddsEvent(g, key);
+      const r = await getJ(`${ODDS}/events/${ev.id}/odds?apiKey=${encodeURIComponent(key)}&regions=us&bookmakers=draftkings&oddsFormat=american&markets=${mk}`);
+      const j = await r.json(), m = (j.bookmakers || []).find(b => b.key === 'draftkings')?.markets?.find(x => x.key === mk);
+      data = {at: Date.now(), credits: r.headers.get('x-requests-remaining'), outs: (m?.outcomes || []).map(o => [o.description, String(o.name || '').toLowerCase(), o.point ?? null, o.price])};
+      try { localStorage.setItem(ck, JSON.stringify(data)); } catch {}
+    } catch (e) { P.pr[t] = {st: 'err', msg: errMsg(e)}; return render(); }
+  }
+  mergePrices(P, t, data.outs);
+  P.pr[t] = {st: 'ok', at: data.at, credits: data.credits, n: data.outs.length};
+  render();
 }
 async function propsFromEspn(g) {
   const [pb, ...rs] = await Promise.all([`${CORE}/events/${g.id}/competitions/${g.id}/odds/100/propBets?limit=1000`, `${ESPN}/teams/${g.home.id}/roster`, `${ESPN}/teams/${g.away.id}/roster`].map(u => getJ(u).then(r => r.json())));
@@ -329,11 +370,12 @@ async function loadProps(gid) {
   const g = games.find(x => x.id === gid); if (!g || (PROPS[gid] && PROPS[gid].st !== 'err')) return;
   if (!live) { const i = +gid.slice(1); PROPS[gid] = {st: 'ok', src: 'snap', rows: sortRows((PSNAP[i] || []).map(([pid, name, team, t, line]) => ({pid, name, team, t, line, over: null, under: null, yes: null})))}; return render(); }
   PROPS[gid] = {st: 'loading'}; render();
-  const key = getKey(); let msg = '';
-  if (key) { try { const r = await propsFromOddsApi(g, key); if (r.rows.length) { PROPS[gid] = r; return render(); } msg = "DraftKings hasn't priced props for this game on the odds service yet."; }
-    catch (e) { msg = e.status === 401 ? 'Your Odds API key was refused.' : e.status === 429 || e.status === 422 ? 'The odds service is out of credits or busy.' : e.message?.length > 4 ? e.message : 'Could not reach the odds service.'; } }
-  try { PROPS[gid] = {...await propsFromEspn(g), msg}; } catch { PROPS[gid] = {st: 'err', rows: [], msg: 'Could not load props from the feed. Close and reopen to try again.'}; }
+  try { PROPS[gid] = await propsFromEspn(g); } catch { PROPS[gid] = {st: 'err', rows: [], msg: 'Could not load props from the feed. Close and reopen to try again.'}; return render(); }
   render();
+  // Price only the tab on screen and any stat types already on the slip.
+  const want = new Set([propTypes(g).cur]);
+  S.legs.filter(x => x.key.startsWith(gid + '|p:')).forEach(x => want.add(+x.key.split('|')[1].split(':')[2]));
+  for (const t of want) if (t) await priceType(gid, t);
 }
 
 function renderSlip() {
@@ -373,7 +415,7 @@ function render() { renderGames(); renderSlip(); }
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.props) { const id = b.dataset.props; S.open[id] = !S.open[id]; if (S.open[id]) loadProps(id); return renderGames(); }
-  if (b.dataset.ptype) { S.ptype[b.dataset.g] = +b.dataset.ptype; return renderGames(); }
+  if (b.dataset.ptype) { S.ptype[b.dataset.g] = +b.dataset.ptype; renderGames(); return priceType(b.dataset.g, +b.dataset.ptype); }
   if (b.dataset.k) return toggle(b.dataset.k);
   if (b.dataset.adj) { const x = S.legs.find(l => l.key === b.dataset.adj); x.adj = Math.max(-30, Math.min(30, x.adj + +b.dataset.d)); save(); return renderSlip(); }
   if (b.hasAttribute('data-clear')) { S.legs = []; S.lastTarget = null; save(); return render(); }
