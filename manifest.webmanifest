@@ -1,10 +1,10 @@
 {
-  "name": "Gridiron Edge",
-  "short_name": "Edge",
-  "description": "Live NFL betting suggestions against DraftKings lines",
+  "name": "Gridiron Scout",
+  "short_name": "Scout",
+  "description": "NFL player research: usage, yards and touchdowns by position for every game",
   "start_url": ".",
   "display": "standalone",
-  "background_color": "#0b0f14",
-  "theme_color": "#0b0f14",
+  "background_color": "#0b5a30",
+  "theme_color": "#0b5a30",
   "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
 }

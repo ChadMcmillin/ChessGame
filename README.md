@@ -1,9 +1,38 @@
-# Gridiron Edge
+# Gridiron Scout
+
+An NFL research app for phones. Pick any game this week or next and see, for both teams, every
+quarterback, running back, wide receiver and tight end with a real role:
+
+- **Per-game usage and production** – targets, target share, catches, yards and touchdowns for
+  receivers and tight ends; carries, rushing yards, yards per carry, targets and touchdowns for
+  backs; passing yards, TDs, INTs, completion rate and rushing for quarterbacks.
+- **Where the targets go** – each offence's split of targets between WRs, TEs and RBs, with team
+  passing and rushing yards per game.
+- **Player drill-down** – tap a player for the full season line, a yards chart of their last ten
+  games against their season average, and their last six box scores.
+- **Injury report** – Out, Doubtful, Questionable and IR tags from the game's injury list.
+- Players who have missed time are tagged with their games played, since their averages rest on fewer games.
+
+Everything comes from ESPN's public feed, called from the browser: one request covers the whole
+league's season stats (cached three hours), plus the game's injury report and, on tap, a player's
+game log. No accounts or keys.
+
+```
+npm start        # serves on http://localhost:8080
+npm test         # unit tests
+```
+
+To use it on a phone, host the folder on any static host (for example GitHub Pages: Settings →
+Pages → Deploy from a branch → `/ (root)`), open the URL, and choose "Add to Home Screen".
+
+The stat logic lives in `js/scout.js`; the screens are in `index.html`.
+
+## Gridiron Edge (older betting tools)
 
 A mobile web app that continuously scans NFL games — before kickoff and live — and surfaces the
 best-value bets against DraftKings lines: spreads, totals, moneylines, team totals and player props.
 
-## What it does
+### What it does
 
 - **Best Bets** – every market is re-evaluated on each refresh (10 s while games are live, 30 s
   otherwise) and ranked by expected value. Each card shows the DraftKings price, the model's win
@@ -25,7 +54,7 @@ best-value bets against DraftKings lines: spreads, totals, moneylines, team tota
   the odds service is only asked for the stat tab on screen, 1 credit per tab per game, reused for 10 minutes. Without a key, prop legs use -110 until you type DraftKings' price on the slip.
 - **My Bets** – track any suggestion; it is followed live and graded when the game ends.
 
-## Run it
+### Run it
 
 It is a static site with no build step and no API keys.
 
@@ -37,7 +66,7 @@ npm test         # model unit tests
 To use it on a phone, host the folder anywhere static (for example GitHub Pages: Settings → Pages →
 Deploy from a branch → `/ (root)`), open the URL, and choose "Add to Home Screen".
 
-## Data
+### Data
 
 Everything comes from ESPN's public NFL feed, called directly from the browser. That feed carries
 DraftKings as its odds provider:
@@ -59,7 +88,7 @@ Known limits of the feed:
 - Lines can trail the DraftKings app by a short delay. Live suggestions are dropped when the line
   looks stale (far from what the scoreboard implies, or a prop line not refreshed in 10 minutes).
 
-## Live DraftKings prop prices (optional)
+### Live DraftKings prop prices (optional)
 
 DraftKings does not offer a public price feed and blocks automated access to its own site, so
 real prop prices come from [The Odds API](https://the-odds-api.com), a licensed odds service that
@@ -79,7 +108,7 @@ only run while the app is on screen, and stop when credits run out. The service'
 DraftKings prices" on a game, which makes the free key last about 50 checks. The key is stored only on the
 device (`js/odds.js` sends it to the odds service and nowhere else).
 
-## The model (`js/model.js`)
+### The model (`js/model.js`)
 
 - **Team ratings** – offense and defense rated separately from every final score this season,
   adjusted for opponent and home field, regressed toward average for small samples.

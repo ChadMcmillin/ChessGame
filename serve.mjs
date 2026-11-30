@@ -14,4 +14,4 @@ createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': types[extname(path) || '.html'] || 'application/octet-stream', 'cache-control': 'no-cache' });
     res.end(body);
   } catch { res.writeHead(404).end('Not found'); }
-}).listen(port, () => console.log(`Gridiron Edge running at http://localhost:${port}`));
+}).listen(port, () => console.log(`Gridiron Scout running at http://localhost:${port}`));
