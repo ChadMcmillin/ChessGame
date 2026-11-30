@@ -74,6 +74,7 @@ h2{font:700 26px/1.1 'Barlow Condensed',Inter,sans-serif;margin:0 0 4px}
 .warn{grid-column:1/-1;font-size:13px;color:var(--red)}
 .note{font-size:13px;color:var(--mut);margin:8px 0 0}
 .empty{padding:28px 10px;text-align:center;color:var(--mut)}
+h4.day{font:700 18px/1.2 'Barlow Condensed',Inter,sans-serif;margin:20px 0 8px;color:var(--turf)}
 h3{font:700 20px/1.2 'Barlow Condensed',Inter,sans-serif;margin:22px 0 8px}
 .dist{display:grid;gap:4px}
 .dr{display:grid;grid-template-columns:4.5em minmax(0,1fr) 3.6em;gap:8px;align-items:center;font-size:13px;font-variant-numeric:tabular-nums}
@@ -118,18 +119,26 @@ textarea{width:100%;min-height:120px;margin-top:10px;font:13px/1.4 ui-monospace,
 
 <script>
 {
+// Snapshot of DraftKings lines (via ESPN) taken Nov 30, 2026: the rest of Week 12 and all of Week 13.
 const SAMPLE = [
-  ['DAL','Cowboys','#003594','PHI','Eagles','#004c54','13:00',-6.5,-110,-110,46.5,-110,-110,-270,220],
-  ['KC','Chiefs','#e31837','BUF','Bills','#00338d','16:25',-2.5,-115,-105,49.5,-108,-112,-140,118],
-  ['GB','Packers','#203731','DET','Lions','#0076b6','13:00',-3.5,-110,-110,51.5,-110,-110,-185,154],
-  ['CIN','Bengals','#fb4f14','BAL','Ravens','#241773','13:00',-4.5,-108,-112,50.5,-110,-110,-205,170],
-  ['SF','49ers','#aa0000','SEA','Seahawks','#002244','16:05',1.5,-112,-108,44.5,-105,-115,102,-122],
-  ['LAC','Chargers','#0080c6','DEN','Broncos','#fb4f14','20:20',-2.5,-105,-115,41.5,-110,-110,-135,114],
-  ['MIA','Dolphins','#008e97','NYJ','Jets','#125740','13:00',3,-115,-105,42.5,-110,-110,130,-155],
-  ['HOU','Texans','#03202f','JAX','Jaguars','#006778','13:00',2.5,-110,-110,44.5,-112,-108,120,-142],
-].map((r,i)=>({id:'s'+i,away:{abbr:r[0],name:r[1],color:r[2]},home:{abbr:r[3],name:r[4],color:r[5]},date:`2026-12-06T${r[6]}:00-05:00`,
+  ["CAR","Panthers","#0085ca","TB","Buccaneers","#bd1c36","2026-12-01T01:15Z",-3.5,-105,-114,43.5,-114,-105,-186,156],
+  ["KC","Chiefs","#e31837","LAR","Rams","#003594","2026-12-04T01:15Z",1.5,-112,-107,43.5,-106,-113,100,-118],
+  ["DET","Lions","#0076b6","ATL","Falcons","#a71930","2026-12-06T18:00Z",4.5,-110,-110,51.5,-108,-111,182,-219],
+  ["JAX","Jaguars","#007487","CHI","Bears","#0b1c3a","2026-12-06T18:00Z",-3.5,-107,-112,49.5,-105,-114,-179,150],
+  ["CIN","Bengals","#fb4f14","CLE","Browns","#472a08","2026-12-06T18:00Z",8.5,-113,-106,42.5,-110,-109,321,-407],
+  ["WSH","Commanders","#5a1414","TEN","Titans","#4495d2","2026-12-06T18:00Z",5.5,-110,-109,49.5,-106,-114,221,-270],
+  ["GB","Packers","#204e32","NO","Saints","#d3bc8d","2026-12-06T18:00Z",6.5,-107,-112,45.5,-104,-116,226,-275],
+  ["SF","49ers","#aa0000","NYG","Giants","#003c7f","2026-12-06T18:00Z",6,-113,-106,45.5,-116,-104,214,-260],
+  ["LAC","Chargers","#0080c6","TB","Buccaneers","#bd1c36","2026-12-06T18:00Z",-6.5,-115,-104,40.5,-110,-110,-329,266],
+  ["MIA","Dolphins","#008e97","DEN","Broncos","#0a2343","2026-12-06T21:05Z",-15.5,-106,-114,36.5,-112,-107,-1180,750],
+  ["PHI","Eagles","#06424d","ARI","Cardinals","#a40227","2026-12-06T21:05Z",3.5,-115,-105,38.5,-106,-113,146,-173],
+  ["CAR","Panthers","#0085ca","MIN","Vikings","#4f2683","2026-12-06T21:25Z",-5.5,-110,-110,42.5,-107,-112,-255,210],
+  ["BUF","Bills","#00338d","NE","Patriots","#002a5c","2026-12-06T21:25Z",10.5,-113,-107,43.5,-101,-119,419,-556],
+  ["HOU","Texans","#021018","PIT","Steelers","#000000","2026-12-07T01:20Z",3,-112,-107,41.5,-105,-114,134,-158],
+  ["DAL","Cowboys","#002a5c","SEA","Seahawks","#002a5c","2026-12-08T01:15Z",-6.5,-115,-105,51.5,-105,-114,-298,243],
+].map((r,i)=>({id:'n'+i,away:{abbr:r[0],name:r[1],color:r[2]},home:{abbr:r[3],name:r[4],color:r[5]},date:r[6],
   o:{sp:r[7],spH:r[8],spA:r[9],tot:r[10],ov:r[11],un:r[12],mlH:r[13],mlA:r[14]}}));
-const SEED = ['s0|spread|home','s2|total|over','s4|ml|away'];
+const SEED = ['n14|spread|home','n1|total|over','n11|ml|home'];
 
 const dec = a => a > 0 ? 1 + a/100 : 1 + 100/-a;
 const toAm = d => d >= 2 ? Math.round((d-1)*100) : Math.round(-100/(d-1));
@@ -193,16 +202,18 @@ function toggle(key) {
 function autobuild(target, seed) {
   const D = dec(target); let rnd = seed || 1; const r = () => (rnd = rnd*16807 % 2147483647)/2147483647;
   const cands = games.map(g => ['spread','total','ml'].flatMap(m => { const mk = market(g, m); return mk ? [mk.a, mk.b].map(s => leg(`${g.id}|${m}|${s.side}`)) : []; }).filter(l => l.d >= 1.18));
-  let best = null;
-  for (let n = 1; n <= Math.min(7, games.length); n++) {
-    const want = Math.log(D)/n;
-    const pick = cands.map(c => c.map(l => ({l, s: Math.abs(Math.log(l.d) - want) + l.hold*3 + r()*.08})).sort((a,b) => a.s-b.s)[0]).filter(Boolean).sort((a,b) => a.s-b.s).slice(0, n).map(x => x.l);
-    if (pick.length < n) break;
+  // Random search over one leg per game; keep the combos that reach the price while leaving the book the least.
+  const found = [];
+  for (let t = 0; t < 6000; t++) {
+    const n = 2 + Math.floor(r()*Math.min(5, cands.length - 1)), gs = cands.map((c, i) => i).sort(() => r() - .5).slice(0, n);
+    const pick = gs.map(i => cands[i][Math.floor(r()*cands[i].length)]).filter(Boolean);
+    if (pick.length < 2) continue;
     const d = pick.reduce((a,l) => a*l.d, 1);
-    if (d < D*.97 || d > D*1.7) continue;
-    const keep = pick.reduce((a,l) => a*l.fair*l.d, 1);
-    if (!best || keep > best.keep + 1e-9) best = {pick, keep};
+    if (d < D*.97 || d > D*1.3) continue;
+    found.push({pick, keep: pick.reduce((a,l) => a*l.fair*l.d, 1) - pick.length*.004});
   }
+  found.sort((x, y) => y.keep - x.keep);
+  const best = found[seed === 7 ? 0 : Math.floor(r()*Math.min(8, found.length))];
   const msg = document.getElementById('automsg');
   if (!best) { msg.textContent = `This slate can't reach +${target} with one leg per game.`; return; }
   msg.textContent = '';
@@ -214,11 +225,13 @@ function renderGames() {
     const s = mk.a.side === side ? mk.a : mk.b, key = `${g.id}|${m}|${side}`, on = S.legs.some(x => x.key === key);
     const top = m === 'spread' ? fL(side === 'home' ? g.o.sp : -g.o.sp) : m === 'total' ? (side === 'over' ? 'O ' : 'U ')+g.o.tot : fA(s.price);
     return `<button class="pick${on?' on':''}" data-k="${esc(key)}" aria-pressed="${on}">${esc(top)}${m === 'ml' ? '' : `<span>${esc(fA(s.price))}</span>`}</button>`; };
-  const t = d => { try { return new Date(d).toLocaleString([], {weekday:'short', hour:'numeric', minute:'2-digit'}); } catch { return ''; } };
-  document.getElementById('games').innerHTML = games.map(g => `<div class="game"><div class="gh"><span>${esc(g.away.name)} at ${esc(g.home.name)}</span><span>${esc(t(g.date))}</span></div>
+  const t = d => { try { return new Date(d).toLocaleString('en-US', {timeZone:'America/New_York', weekday:'short', hour:'numeric', minute:'2-digit'}) + ' ET'; } catch { return ''; } };
+  const day = d => { try { return new Date(d).toLocaleDateString('en-US', {timeZone:'America/New_York', weekday:'long', month:'short', day:'numeric'}); } catch { return ''; } };
+  let last = '';
+  document.getElementById('games').innerHTML = games.map(g => { const dh = day(g.date), head = dh !== last ? `<h4 class="day">${esc(dh)}</h4>` : ''; last = dh; return `${head}<div class="game"><div class="gh"><span>${esc(g.away.name)} at ${esc(g.home.name)}</span><span>${esc(t(g.date))}</span></div>
     <div class="grid"><span></span><span class="hd">Spread</span><span class="hd">Total</span><span class="hd">Money</span>
     <span class="tm"><i class="dot" style="background:${esc(g.away.color)}"></i>${esc(g.away.abbr)} <small>${esc(g.away.name)}</small></span>${cell(g,'spread','away')}${cell(g,'total','over')}${cell(g,'ml','away')}
-    <span class="tm"><i class="dot" style="background:${esc(g.home.color)}"></i>${esc(g.home.abbr)} <small>${esc(g.home.name)}</small></span>${cell(g,'spread','home')}${cell(g,'total','under')}${cell(g,'ml','home')}</div></div>`).join('')
+    <span class="tm"><i class="dot" style="background:${esc(g.home.color)}"></i>${esc(g.home.abbr)} <small>${esc(g.home.name)}</small></span>${cell(g,'spread','home')}${cell(g,'total','under')}${cell(g,'ml','home')}</div></div>`; }).join('')
     || `<div class="empty">No games with posted lines right now.</div>`;
   document.getElementById('targets').innerHTML = [150, 300, 600, 1000, 2500].map(v => `<button class="chip" data-t="${v}">+${v}</button>`).join('');
 }
@@ -275,10 +288,14 @@ document.addEventListener('input', e => { if (e.target.id === 'stake') { S.stake
 async function load() {
   const src = document.getElementById('src');
   try {
-    const r = await fetch('https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard', {cache: 'no-store'});
+    const base = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
+    const r = await fetch(base, {cache: 'no-store'});
     if (!r.ok) throw 0;
-    const d = await r.json();
-    games = (d.events || []).flatMap(e => { try {
+    const d = await r.json(), wk = d.week?.number, st = d.season?.type;
+    let evs = d.events || [];
+    // Thursday-to-Monday: once this week's games start finishing, next week's lines are already posted.
+    if (wk && st) { try { const n = await fetch(`${base}?week=${wk+1}&seasontype=${st}`, {cache: 'no-store'}); if (n.ok) evs = evs.concat((await n.json()).events || []); } catch {} }
+    games = evs.flatMap(e => { try {
       const c = e.competitions[0]; if (c.status?.type?.state !== 'pre') return [];
       const t = h => { const x = c.competitors.find(q => q.homeAway === h).team; return {abbr: x.abbreviation, name: x.shortDisplayName || x.name, color: '#'+(x.color || '555555')}; };
       const o = (c.odds || []).find(x => x.provider?.id === '100') || (c.odds || [])[0]; if (!o) return [];
@@ -288,14 +305,14 @@ async function load() {
         tot: pn(cur(o.total?.over)?.line) ?? o.overUnder ?? null, ov: pn(cur(o.total?.over)?.odds) ?? -110, un: pn(cur(o.total?.under)?.odds) ?? -110,
         mlH: pn(cur(o.moneyline?.home)?.odds) ?? o.homeTeamOdds?.moneyLine ?? null, mlA: pn(cur(o.moneyline?.away)?.odds) ?? o.awayTeamOdds?.moneyLine ?? null}};
       return g.o.sp != null || g.o.tot != null || g.o.mlH != null ? [g] : [];
-    } catch { return []; } });
+    } catch { return []; } }).filter((g, i, a) => a.findIndex(x => x.id === g.id) === i).sort((x, y) => new Date(x.date) - new Date(y.date));
     if (!games.length) throw 0;
-    live = true; src.textContent = `Live DraftKings lines · Week ${d.week?.number ?? ''} · ${games.length} games`;
+    live = true; src.textContent = `Live DraftKings lines · ${games.length} games`;
   } catch {
-    games = SAMPLE; src.textContent = 'Sample slate: live lines unavailable here';
+    games = SAMPLE.filter(g => new Date(g.date) > Date.now()); src.textContent = 'DraftKings lines as of Nov 30 (live feed unavailable here)';
   }
   S.legs = S.legs.filter(x => leg(x.key));
-  if (!S.legs.length && !live && !S.saved) S.legs = SEED.map(key => ({key, adj: 0}));
+  if (!S.legs.length && !live) S.legs = SEED.map(key => ({key, adj: 0}));
   render();
 }
 render(); load();
