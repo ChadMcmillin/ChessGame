@@ -20,6 +20,9 @@ best-value bets against DraftKings lines: spreads, totals, moneylines, team tota
   slate. It shows odds, payout, the no-vig chance it hits and the book's cut. It handles correlated
   moneyline-and-spread legs in the same game, gives a hit distribution and a round-robin breakdown, and
   can auto-build the cheapest route to a target price. Each leg's chance can be adjusted to bet your own read.
+  Player props open under each game: DraftKings' exact pregame lines from the free feed, and DraftKings'
+  prices too when an Odds API key is saved (the same key as the main app; about 10 credits per game opened,
+  cached 10 minutes). Without a key, prop legs use -110 until you type DraftKings' price on the slip.
 - **My Bets** – track any suggestion; it is followed live and graded when the game ends.
 
 ## Run it
