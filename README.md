@@ -12,6 +12,24 @@ quarterback, running back, wide receiver and tight end with a real role:
   games against their season average, and their last six box scores.
 - **Injury report** – Out, Doubtful, Questionable and IR tags from the game's injury list.
 - Players who have missed time are tagged with their games played, since their averages rest on fewer games.
+- **Beat the line** – ranks every player with a DraftKings pregame prop line (passing, rushing and
+  receiving yards, catches, carries, completions, attempts, pass TDs) by the chance they go over, or
+  flip it to see who is most likely to fall short. Each card plots the player's last ten games
+  against the line and the projection. Each game page also lists its own prop lines this way.
+
+### How "Beat the line" estimates a chance
+
+1. **Form** – the player's game log, weighted toward recent games (`projectStat` in `js/model.js`).
+2. **Opponent** – how much of that stat this week's defence allows per game compared with the league
+   average. Half of the difference is applied, capped at ±15%, because a season of defence is a noisy sample.
+3. **Chance over** – from the projection and the player's game-to-game spread (counted out exactly for
+   small whole-number lines), blended 60/40 with how often they have actually cleared that exact line,
+   recent games counting more. That keeps one or two huge games from carrying the estimate.
+4. **Left out of the ranking** – lines far from the player's form (usually an injury, a new starter or a
+   trade the stats can't see yet) are listed separately, and yardage lines under 15 (fringe roles) are skipped.
+
+These are estimates from public stats, not guarantees: the line already reflects information the model
+doesn't have.
 
 Everything comes from ESPN's public feed, called from the browser: one request covers the whole
 league's season stats (cached three hours), plus the game's injury report and, on tap, a player's

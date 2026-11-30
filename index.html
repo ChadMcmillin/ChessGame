@@ -99,6 +99,34 @@ th,td{text-align:right;padding:5px 4px;border-bottom:1px solid var(--line);white
 th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
 th{font-weight:600;color:var(--mut)}
 .empty{padding:30px 10px;text-align:center;color:var(--mut)}
+.tabs{display:flex;gap:2px;margin:0 0 4px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs a{padding:10px 14px;font-weight:600;text-decoration:none;color:var(--mut);border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap;min-height:44px}
+.tabs a.on{color:var(--ink);border-color:var(--turf)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:4px 0 8px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.seg button{border:0;background:none;padding:7px 16px;font-weight:600;min-height:40px;font-size:14px}
+.seg .on{background:var(--turf);color:#fff}
+.edges{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr))}
+.edge{border:1px solid var(--line);border-radius:10px;padding:12px 14px 10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:start;background:var(--bg)}
+.edge .pl{font-weight:700;font-size:16px;line-height:1.3}
+.edge .pl a{text-decoration:none}
+.edge .pl small{font-weight:400;color:var(--mut);font-size:13px;margin-left:6px;white-space:nowrap}
+.edge .pr{font:700 21px/1.15 'Barlow Condensed',Inter,sans-serif}
+.edge .pc{grid-row:1/span 2;grid-column:2;text-align:right;font:700 38px/1 'Barlow Condensed',Inter,sans-serif;color:var(--turf);font-variant-numeric:tabular-nums}
+.edge .pc small{display:block;font:500 12px Inter,sans-serif;color:var(--mut);margin-top:2px}
+.strip{grid-column:1/-1;position:relative;height:48px;margin:10px 0 4px;border-bottom:1px solid var(--line)}
+.strip .d{position:absolute;width:10px;height:10px;border-radius:50%;transform:translateX(-50%);background:var(--mut);opacity:.55}
+.strip .d.hit{background:var(--turf);opacity:1}
+.strip .ln{position:absolute;top:12px;bottom:0;width:2px;margin-left:-1px;background:var(--ink)}
+.strip .lt{position:absolute;top:-2px;font-size:11px;font-weight:600;transform:translateX(-50%);white-space:nowrap}
+.strip .pj{position:absolute;bottom:-6px;width:11px;height:11px;margin-left:-5.5px;background:var(--amber);transform:rotate(45deg)}
+.why{grid-column:1/-1;font-size:13px;color:var(--mut);line-height:1.45}
+.why .flag{color:var(--red);font-weight:600}
+.key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mut);margin:0 0 10px}
+.key i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--turf);margin-right:5px;vertical-align:0}
+.key i.u{background:var(--mut);opacity:.55}.key i.l{width:2px;height:11px;border-radius:0;background:var(--ink)}.key i.p{border-radius:0;background:var(--amber);transform:rotate(45deg)}
+details.sus{margin-top:18px}
+details.sus summary{cursor:pointer;font-weight:600;padding:10px 0;min-height:44px}
 .foot{max-width:1240px;margin:0 auto;padding-block:0 40px;color:var(--mut);font-size:13px}
 @media(max-width:600px){.row,.hd{grid-template-columns:minmax(0,1fr) repeat(5,3.1em)}.row,.hd{gap:0 2px}.row .n{font-size:14px}.hd{font-size:10.5px}.who b{font-size:14px}.split{grid-template-columns:minmax(0,1fr)}.mid{min-width:4em;padding:8px}.side .nm{font-size:13px}}
 </style>
@@ -115,8 +143,8 @@ th{font-weight:600;color:var(--mut)}
 <script type="module">
 import * as X from './js/scout.js';
 
-const D = { games: [], players: null, inj: {}, logs: {}, snap: null, err: '' };
-const S = { pos: 'ALL', open: null, more: {} };
+const D = { games: [], players: null, byId: {}, inj: {}, logs: {}, props: {}, opp: {}, lg: null, need: 0, got: 0, snap: null, err: '' };
+const S = { pos: 'ALL', epos: 'ALL', side: 'over', open: null, more: {} };
 const NAMES = { QB: 'Quarterbacks', RB: 'Running backs', WR: 'Wide receivers', TE: 'Tight ends' };
 const SHOW = { QB: 2, RB: 3, WR: 5, TE: 3 };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -144,11 +172,12 @@ function teaser(t) {
   const rb = ps.filter((p) => p.pos === 'RB').sort((a, b) => b.ru[1] / b.gp - a.ru[1] / a.gp)[0];
   return [wr && `${wr.short} ${fmt(X.perGame(wr.re[1], wr), 1)} tgt/g`, rb && `${rb.short} ${fmt(X.perGame(rb.ru[1], rb), 0)} rush yds/g`].filter(Boolean).join(' · ');
 }
+const tabs = (on) => `<nav class="tabs"><a href="#"${on === 'games' ? ' class="on" aria-current="page"' : ''}>Games</a><a href="#edge"${on === 'edge' ? ' class="on" aria-current="page"' : ''}>Beat the line</a></nav>`;
 function renderHome() {
   document.title = 'Gridiron Scout';
   const now = Date.now(), list = D.games.filter((g) => g.state !== 'post' && (!D.snap || Date.parse(g.date) > now - 4 * 36e5));
-  if (!list.length) { view.innerHTML = `<div class="empty">${esc(D.err || 'No upcoming games on the schedule right now.')}</div>`; return; }
-  let last = '', html = '';
+  if (!list.length) { view.innerHTML = tabs('games') + `<div class="empty">${esc(D.err || 'No upcoming games on the schedule right now.')}</div>`; return; }
+  let last = '', html = tabs('games');
   for (const g of list) {
     const day = et(g.date, { weekday: 'long', month: 'short', day: 'numeric' });
     if (day !== last) { html += `${last ? '</div>' : ''}<h3 class="day">${esc(day)}</h3><div class="cards">`; last = day; }
@@ -211,7 +240,7 @@ function renderGame(id) {
   let html = `<a class="back" href="#">← All games</a>
     <div class="band">${side(g.away, 'away')}<div class="mid"><b>at</b>${esc(kick(g))}</div>${side(g.home, 'home')}</div>`;
   if (!D.players) { view.innerHTML = html + '<div class="empty">Loading player stats…</div>'; return; }
-  html += `<div class="split">${splitBlock(g.away)}${splitBlock(g.home)}</div>
+  html += `<div class="split">${splitBlock(g.away)}${splitBlock(g.home)}</div>${g.state === 'pre' ? gameProps(g) : ''}
     <div class="chips" role="tablist">${['ALL', ...X.POSITIONS].map((p) => `<button class="chip${S.pos === p ? ' on' : ''}" data-pos="${p}" role="tab" aria-selected="${S.pos === p}">${p === 'ALL' ? 'All' : p}</button>`).join('')}</div>
     <p class="note">Tap a player for their last six games and yards trend.${D.inj[id] ? '' : ' Injury report loading…'}</p>`;
   for (const pos of X.POSITIONS) {
@@ -223,9 +252,100 @@ function renderGame(id) {
   view.innerHTML = html;
 }
 
+// ---------- beat the line: DraftKings prop lines against form ----------
+const upcoming = () => D.games.filter((g) => g.state === 'pre' && (!D.snap || Date.parse(g.date) > Date.now()));
+const FAMILY = { passYds: 'passing yards', cmp: 'completions', att: 'pass attempts', passTd: 'passing TDs', rushYds: 'rushing yards', car: 'carries', rec: 'catches', 'rushYds|passYds': 'rushing + passing yards' };
+function ratedFor(g) {
+  const props = D.props[g.id], out = [];
+  if (!Array.isArray(props)) return out;
+  for (const pr of props) {
+    const pl = D.byId[pr.pid], log = D.logs[pr.pid];
+    if (!pl || !Array.isArray(log)) continue;
+    const opp = pl.team === g.home.id ? g.away : g.home;
+    const r = X.rateProp({ log, typeId: pr.t, line: pr.line, opp: D.opp[opp.id], lg: D.lg });
+    if (r) out.push({ g, pl, opp, pr, r, prob: S.side === 'over' ? r.pOver : 1 - r.pOver });
+  }
+  return out.sort((a, b) => b.prob - a.prob);
+}
+function edgeRow({ g, pl, opp, pr, r, prob }) {
+  const over = S.side === 'over', vals = r.values.slice(0, 10);
+  const lo = Math.min(r.line, r.proj, ...vals), hi = Math.max(r.line, r.proj, ...vals), span = hi - lo || 1;
+  const x = (v) => (4 + (92 * (v - lo)) / span).toFixed(1);
+  const dots = vals.map((v, i) => `<i class="d${(over ? v > r.line : v < r.line) ? ' hit' : ''}" style="left:${x(v)}%;bottom:${6 + (i % 3) * 9}px" title="${esc(fmt(v, 0))}"></i>`).join('');
+  const hits = over ? r.hits : r.n - r.hits, hits5 = over ? r.hits5 : r.n5 - r.hits5;
+  const fam = FAMILY[X.PROP_STAT[pr.t][1]], dv = r.oppRaw - 1;
+  const oppNote = Math.abs(dv) >= 0.05 ? `${opp.abbr} allows ${Math.round(Math.abs(dv) * 100)}% ${dv > 0 ? 'more' : 'fewer'} ${fam} than average` : `${opp.abbr} is about average against ${fam}`;
+  const moved = pr.open != null && pr.open !== r.line ? ` · line opened at ${pr.open}` : '';
+  const flag = r.suspect ? '<span class="flag">Line is far from their form: role may have changed (injury, depth chart). Check the news. </span>'
+    : r.fringe ? '<span class="flag">Small line for a fringe role. </span>' : '';
+  return `<div class="edge"><div class="pl"><a href="#g-${esc(g.id)}">${esc(pl.name)}</a><small>${esc(pl.pos)} · ${esc(g.away.abbr)} @ ${esc(g.home.abbr)}</small></div>
+    <div class="pc">${Math.round(prob * 100)}%<small>chance ${over ? 'over' : 'under'}</small></div>
+    <div class="pr">${over ? 'Over' : 'Under'} ${esc(r.line)} ${esc(r.stat)}</div>
+    <div class="strip" aria-hidden="true">${dots}<span class="ln" style="left:${x(r.line)}%"></span><span class="lt" style="left:${Math.min(94, Math.max(6, +x(r.line)))}%">line ${esc(r.line)}</span><span class="pj" style="left:${x(r.proj)}%"></span></div>
+    <div class="why">${flag}Projects <b>${fmt(r.proj, 1)}</b> (form ${fmt(r.form, 1)}, last 4 ${fmt(r.recent, 1)}) · ${esc(oppNote)} · ${over ? 'over' : 'under'} in ${hits} of ${r.n} games, ${hits5} of the last ${r.n5}${esc(moved)}</div></div>`;
+}
+const sideCtl = () => `<div class="seg" role="group" aria-label="Over or under"><button data-side="over" class="${S.side === 'over' ? 'on' : ''}" aria-pressed="${S.side === 'over'}">Beat the line</button><button data-side="under" class="${S.side === 'under' ? 'on' : ''}" aria-pressed="${S.side === 'under'}">Fall short</button></div>`;
+const KEY = `<div class="key"><span><i></i>game that cleared it</span><span><i class="u"></i>game that didn't</span><span><i class="l"></i>DraftKings line</span><span><i class="p"></i>projection</span></div>`;
+function progress() {
+  const pending = D.got < D.need;
+  return pending ? `<p class="note">Checking game logs: ${D.got} of ${D.need} players…</p>` : '';
+}
+function renderEdge() {
+  document.title = 'Beat the line · Gridiron Scout';
+  let html = tabs('edge') + `<h2>${S.side === 'over' ? 'Most likely to beat their line' : 'Most likely to fall short'}</h2>
+    <p class="note" style="margin-top:0">DraftKings' pregame player prop lines against each player's game log, weighted to recent games and adjusted for this week's opponent. Lines are free from ESPN; no prices are shown.</p>
+    <div class="ctl">${sideCtl()}<div class="seg">${['ALL', ...X.POSITIONS].map((p) => `<button data-epos="${p}" class="${S.epos === p ? 'on' : ''}">${p === 'ALL' ? 'All' : p}</button>`).join('')}</div></div>${progress()}`;
+  if (!D.players) { view.innerHTML = html + '<div class="empty">Loading player stats…</div>'; return; }
+  const all = upcoming().flatMap(ratedFor).filter((x) => S.epos === 'ALL' || x.pl.pos === S.epos).sort((a, b) => b.prob - a.prob);
+  const good = all.filter((x) => !x.r.suspect && !x.r.fringe), sus = all.filter((x) => x.r.suspect);
+  const anyProps = upcoming().some((g) => Array.isArray(D.props[g.id]) && D.props[g.id].length);
+  if (!good.length) html += `<div class="empty">${D.got < D.need || upcoming().some((g) => D.props[g.id] === 'loading' || !D.props[g.id]) ? 'Working through the slate…' : anyProps ? 'Nothing to rank for this filter.' : "DraftKings hasn't posted player props for the upcoming games yet. They usually appear a few days before kickoff."}</div>`;
+  else html += KEY + `<div class="edges">${good.slice(0, 24).map(edgeRow).join('')}</div>`;
+  if (sus.length) html += `<details class="sus"${S.susOpen ? ' open' : ''}><summary>Lines that don't match form (${sus.length})</summary><p class="note">DraftKings set these far from the player's recent numbers, which usually means a change the stats can't see yet: an injury, a new starter, a trade. They are left out of the ranking.</p><div class="edges">${sus.map(edgeRow).join('')}</div></details>`;
+  html += `<p class="note" style="margin-top:18px">Estimates from public stats, not guarantees. DraftKings sets lines with information this model doesn't have, like practice reports, weather and game plans.</p>`;
+  view.innerHTML = html;
+}
+function gameProps(g) {
+  const P = D.props[g.id];
+  let body;
+  if (!P || P === 'loading') body = '<p class="note">Loading DraftKings prop lines…</p>';
+  else if (P === 'err') body = '<p class="note">Could not load prop lines.</p>';
+  else if (!P.length) body = "<p class=\"note\">DraftKings hasn't posted player props for this game yet. They usually appear a few days before kickoff.</p>";
+  else {
+    const rows = ratedFor(g), k = 'props:' + g.id, shown = S.more[k] ? rows : rows.slice(0, 6);
+    body = `<div class="ctl">${sideCtl()}</div>${progress()}${rows.length ? KEY + `<div class="edges">${shown.map(edgeRow).join('')}</div>` : ''}${rows.length > 6 ? `<button class="more" data-more="${esc(k)}">${S.more[k] ? 'Show fewer' : `Show all ${rows.length} lines`}</button>` : ''}`;
+  }
+  return `<h2>Prop lines vs form</h2>${body}`;
+}
+let soonT = null;
+const soon = () => { clearTimeout(soonT); soonT = setTimeout(render, 250); };
+// Prop lines, both defences and every listed player's game log for one game.
+async function ensureGame(gid) {
+  if (D.props[gid] || !D.players) return;
+  const g = D.games.find((x) => x.id === gid); if (!g) return;
+  D.props[gid] = 'loading';
+  try { D.props[gid] = D.snap ? (D.snap.props?.[gid] || []) : await X.loadProps(gid); } catch { D.props[gid] = 'err'; return soon(); }
+  if (!D.props[gid].length) return soon();
+  for (const t of [g.home, g.away]) if (!(t.id in D.opp)) { try { D.opp[t.id] = D.snap ? D.snap.opp?.[t.id] || null : await X.loadOpp(t.id); } catch { D.opp[t.id] = null; } }
+  const pids = [...new Set(D.props[gid].map((p) => p.pid))].filter((pid) => D.byId[pid] && !D.logs[pid]);
+  D.need += pids.length; soon();
+  await X.pool(pids, 6, async (pid) => {
+    if (!D.logs[pid]) { try { D.logs[pid] = D.snap ? D.snap.logs?.[pid] || 'na' : await X.loadLog(pid); } catch { D.logs[pid] = 'na'; } }
+    D.got++; soon();
+  });
+  soon();
+}
+let slateStarted = false;
+async function ensureSlate() {
+  if (slateStarted || !D.players) return;
+  slateStarted = true;
+  for (const g of upcoming()) await ensureGame(g.id);
+}
+
 function render() {
   const m = location.hash.match(/^#g-(\d+)$/);
-  if (m) { if (S.game !== m[1]) { S.game = m[1]; S.open = null; loadInj(m[1]); } renderGame(m[1]); }
+  if (m) { if (S.game !== m[1]) { S.game = m[1]; S.open = null; loadInj(m[1]); } ensureGame(m[1]); renderGame(m[1]); }
+  else if (location.hash === '#edge') { S.game = null; ensureSlate(); renderEdge(); }
   else { S.game = null; renderHome(); }
 }
 
@@ -238,7 +358,7 @@ async function loadInj(id) {
 async function openPlayer(id) {
   S.open = S.open === id ? null : id; render();
   if (!S.open || D.logs[id]) return;
-  if (D.snap) { D.logs[id] = 'na'; return render(); }
+  if (D.snap) { D.logs[id] = D.snap.logs?.[id] || 'na'; return render(); }
   try { D.logs[id] = await X.loadLog(id); } catch { D.logs[id] = 'na'; }
   if (S.open === id) render();
 }
@@ -254,16 +374,20 @@ async function boot() {
   try { D.players = D.snap ? D.snap.players : season ? await X.loadPlayers(season) : null; }
   catch { D.err = "Couldn't load player stats. Reload to try again."; }
   if (!D.players && !D.err) D.err = "Couldn't load player stats.";
+  if (D.players) { D.byId = Object.fromEntries(D.players.map((p) => [p.id, p])); D.lg = X.leagueAverages(D.players); }
   render();
 }
 
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.pos) { S.pos = b.dataset.pos; return render(); }
+  if (b.dataset.side) { S.side = b.dataset.side; return render(); }
+  if (b.dataset.epos) { S.epos = b.dataset.epos; return render(); }
   if (b.dataset.more) { S.more[b.dataset.more] = !S.more[b.dataset.more]; return render(); }
   if (b.dataset.p) return openPlayer(b.dataset.p);
 });
 addEventListener('hashchange', () => { render(); scrollTo(0, 0); });
+document.addEventListener('toggle', (e) => { if (e.target.matches?.('details.sus')) S.susOpen = e.target.open; }, true);
 boot();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>

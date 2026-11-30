@@ -2,6 +2,8 @@
 // When the feed can't be reached (or the page runs somewhere that blocks it), a saved snapshot file
 // `snap.json` beside the page is used instead, if one is present.
 
+import { projectStat, seriesFor, normCdf, poissonCdf, PROP_TYPES } from './model.js';
+
 const SITE = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const WEB = 'https://site.web.api.espn.com/apis/common/v3/sports/football/nfl';
 export const POSITIONS = ['QB', 'RB', 'WR', 'TE'];
@@ -186,3 +188,104 @@ export const LOG_COLS = {
 LOG_COLS.TE = LOG_COLS.WR;
 // The yards number a game log is charted by.
 export const logYards = (pos, s) => (pos === 'QB' ? s.passingYards || 0 : pos === 'RB' ? (s.rushingYards || 0) + (s.receivingYards || 0) : s.receivingYards || 0);
+
+// ---------- prop lines vs form ----------
+const CORE = 'https://sports.core.api.espn.com/v2/sports/football/leagues/nfl';
+
+const YARDS = new Set([8, 12, 13, 18, 20]);
+// DraftKings prop types we can project from a game log, and which defensive number adjusts each.
+export const PROP_STAT = {
+  8: ['Pass Yds', 'passYds'], 9: ['Completions', 'cmp'], 10: ['Pass TDs', 'passTd'], 16: ['Pass Att', 'att'],
+  18: ['Pass+Rush Yds', 'passYds'], 11: ['Carries', 'car'], 12: ['Rush Yds', 'rushYds'], 13: ['Rec Yds', 'passYds'],
+  14: ['Receptions', 'rec'], 20: ['Rush+Rec Yds', 'rushYds|passYds'],
+};
+
+// DraftKings' current pregame prop lines for one game (free via ESPN), one row per player and type.
+export async function loadProps(gameId) {
+  const base = `${CORE}/events/${gameId}/competitions/${gameId}/odds/100/propBets?limit=1000`;
+  const first = await getJson(base), pages = [first];
+  for (let p = 2; p <= Math.min(first.pageCount || 1, 3); p++) pages.push(await getJson(`${base}&page=${p}`));
+  const seen = new Set(), out = [];
+  for (const it of pages.flatMap((x) => x.items || [])) {
+    const t = Number(it.type?.id), pid = it.athlete?.$ref?.match(/athletes\/(\d+)/)?.[1], line = it.current?.target?.value;
+    if (!PROP_STAT[t] || !pid || line == null || seen.has(`${pid}|${t}`)) continue;
+    seen.add(`${pid}|${t}`);
+    out.push({ pid, t, line, open: it.open?.target?.value ?? null });
+  }
+  return out;
+}
+
+// What a defence has allowed per game this season.
+export async function loadOpp(teamId) {
+  const key = `gs:opp:${teamId}`, hit = store.get(key, 6 * 36e5);
+  if (hit) return hit;
+  const d = await getJson(`${SITE}/teams/${teamId}/statistics`);
+  const cats = Object.fromEntries((d.results?.opponent || []).map((c) => [c.name, Object.fromEntries((c.stats || []).map((s) => [s.name, s.value]))]));
+  const gp = cats.passing?.teamGamesPlayed || cats.rushing?.teamGamesPlayed || 0;
+  if (!gp) return null;
+  const pg = (c, n) => (cats[c]?.[n] ?? 0) / gp;
+  const out = { gp, passYds: pg('passing', 'passingYards'), cmp: pg('passing', 'completions'), att: pg('passing', 'passingAttempts'), passTd: pg('passing', 'passingTouchdowns'),
+    rushYds: pg('rushing', 'rushingYards'), car: pg('rushing', 'rushingAttempts'), rec: pg('receiving', 'receptions') };
+  store.set(key, out);
+  return out;
+}
+
+// League per-team-game averages, from the season stats already loaded.
+export function leagueAverages(players) {
+  const teams = {}, t = { passYds: 0, cmp: 0, att: 0, passTd: 0, rushYds: 0, car: 0, rec: 0 };
+  for (const p of players) {
+    teams[p.team] = Math.max(teams[p.team] || 0, p.gp);
+    t.passYds += p.pa[2]; t.cmp += p.pa[0]; t.att += p.pa[1]; t.passTd += p.pa[3]; t.rushYds += p.ru[1]; t.car += p.ru[0]; t.rec += p.re[0];
+  }
+  const games = Object.values(teams).reduce((a, b) => a + b, 0) || 1;
+  return Object.fromEntries(Object.entries(t).map(([k, v]) => [k, v / games]));
+}
+
+// How much more (or less) of this stat the opponent gives up than an average defence.
+// Only half of the difference is applied, and never more than ±15%: a season of defence is a noisy sample.
+export function oppFactor(opp, lg, typeId) {
+  if (!opp || !lg || !PROP_STAT[typeId]) return { f: 1, raw: 1 };
+  const keys = PROP_STAT[typeId][1].split('|');
+  const raw = keys.reduce((a, k) => a + (lg[k] ? opp[k] / lg[k] : 1), 0) / keys.length;
+  return { f: Math.min(1.15, Math.max(0.85, 1 + 0.5 * (raw - 1))), raw };
+}
+
+/**
+ * Rate one prop line against a player's form.
+ * log: parseLog() rows, newest first. Returns null when there are fewer than 3 games to go on.
+ */
+export function rateProp({ log, typeId, line, opp, lg }) {
+  const def = PROP_TYPES[typeId];
+  if (!def || line == null) return null;
+  const vals = seriesFor((log || []).map((r) => r.s), def.stats);
+  const form = projectStat(vals, def.cv);
+  if (!form) return null;
+  const m = oppFactor(opp, lg, typeId), proj = form.mean * m.f;
+  // Small whole-number markets (1.5 TDs, 3.5 catches) are lumpy, so count them out exactly.
+  const discrete = def.dist === 'p' || (def.count && line < 7);
+  const pModel = discrete ? 1 - poissonCdf(Math.floor(line), Math.max(proj, 0.01)) : 1 - normCdf((line - proj) / form.sd);
+  // How often they've actually cleared this exact line, recent games counting more (and pulled toward
+  // 50% for short histories). Blending it in keeps one or two huge games from carrying the projection.
+  let sw = 0, sh = 0;
+  vals.forEach((v, i) => { const w = 0.88 ** i; sw += w; sh += w * (v > line ? 1 : 0); });
+  const hitRate = (sh + 0.5) / (sw + 1);
+  const p = Math.min(0.97, Math.max(0.03, 0.6 * pModel + 0.4 * hitRate));
+  const last5 = vals.slice(0, 5);
+  return {
+    stat: PROP_STAT[typeId][0], line, proj, form: form.mean, season: form.season, recent: form.recent, sd: form.sd,
+    factor: m.f, oppRaw: m.raw, pOver: p, pModel, hitRate, values: vals,
+    // Tiny yardage lines belong to fringe roles, where almost any catch clears them; not worth ranking.
+    fringe: YARDS.has(Number(typeId)) && line < 15,
+    hits: vals.filter((v) => v > line).length, n: vals.length,
+    hits5: last5.filter((v) => v > line).length, n5: last5.length,
+    // Far from the line before kickoff usually means the role changed (injury, depth chart, trade).
+    suspect: !discrete && line >= 15 && Math.abs(form.mean - line) > 0.25 * line,
+  };
+}
+
+// Run async jobs a few at a time.
+export async function pool(items, limit, fn) {
+  let i = 0;
+  const worker = async () => { while (i < items.length) { const it = items[i++]; try { await fn(it); } catch {} } };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+}

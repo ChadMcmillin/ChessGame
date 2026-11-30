@@ -65,3 +65,34 @@ test('game log parsing, newest first', () => {
   assert.equal(log[1].result, 'W 24-20');
   assert.equal(X.logYards('WR', log[1].s), 1012);
 });
+
+test('prop rating: projection, opponent adjustment and hit rate', () => {
+  // Ten games of receiving yards, newest first.
+  const yards = [80, 75, 90, 60, 85, 70, 95, 65, 88, 72];
+  const log = yards.map((v) => ({ s: { receivingYards: v } }));
+  const lg = { passYds: 220 };
+  const avg = X.rateProp({ log, typeId: 13, line: 70.5, opp: { passYds: 220 }, lg });
+  assert.equal(avg.factor, 1);
+  assert.equal(avg.hits, 7); assert.equal(avg.n, 10); assert.equal(avg.hits5, 4);
+  assert.ok(avg.pOver > 0.6 && avg.pOver < 0.85, `pOver ${avg.pOver}`);
+  assert.ok(!avg.suspect && !avg.fringe);
+  // A defence that allows 30% more passing yards lifts the projection by half of that, 15%.
+  const soft = X.rateProp({ log, typeId: 13, line: 70.5, opp: { passYds: 286 }, lg });
+  assert.ok(Math.abs(soft.factor - 1.15) < 1e-9);
+  assert.ok(soft.pOver > avg.pOver);
+  // The adjustment is capped at ±15% however extreme the defence.
+  assert.equal(X.oppFactor({ passYds: 1000 }, lg, 13).f, 1.15);
+  assert.equal(X.oppFactor({ passYds: 0 }, lg, 13).f, 0.85);
+  // A line far from form is flagged; a tiny yardage line is a fringe role.
+  assert.ok(X.rateProp({ log, typeId: 13, line: 120.5, opp: null, lg }).suspect);
+  assert.ok(X.rateProp({ log, typeId: 13, line: 9.5, opp: null, lg }).fringe);
+  assert.ok(!X.rateProp({ log: log.map(() => ({ s: { rushingAttempts: 12 } })), typeId: 11, line: 10.5, opp: null, lg }).fringe);
+  // Too few games to say anything.
+  assert.equal(X.rateProp({ log: log.slice(0, 2), typeId: 13, line: 70.5, opp: null, lg }), null);
+});
+
+test('one huge game cannot carry a line the player rarely clears', () => {
+  const carries = [18, 16, 3, 4, 2, 5, 3, 4, 5, 4];
+  const r = X.rateProp({ log: carries.map((v) => ({ s: { rushingAttempts: v } })), typeId: 11, line: 5.5, opp: null, lg: {} });
+  assert.ok(r.pOver < r.pModel, 'hit rate pulls the estimate down');
+});
