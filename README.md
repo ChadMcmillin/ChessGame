@@ -16,6 +16,10 @@ best-value bets against DraftKings lines: spreads, totals, moneylines, team tota
   movement is used as the footprint of where the money went.
 - **Parlay builder** – inside any game, choose how many legs (2–8) and Safer or Value; it picks
   the legs from that game only, shows the chance to hit and the fair price, and lets you swap legs.
+- **Slate parlay builder** (`parlay.html`, linked from the header) – build a parlay from any games on the
+  slate. It shows odds, payout, the no-vig chance it hits and the book's cut. It handles correlated
+  moneyline-and-spread legs in the same game, gives a hit distribution and a round-robin breakdown, and
+  can auto-build the cheapest route to a target price. Each leg's chance can be adjusted to bet your own read.
 - **My Bets** – track any suggestion; it is followed live and graded when the game ends.
 
 ## Run it

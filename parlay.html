@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Slate Parlay Builder</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a money tool, exact and calm
+   IDEA a football field: legs are drives down the field, each one a chance to get stopped
+   PICTURE the drive ladder: chance of surviving each leg shrinking while the payout climbs
+   COLOUR white ground, turf green leads, chalk lines, gold for money, red for the book's cut
+   TYPE Barlow Condensed (scoreboard lettering) + Inter
+   LAYOUT laptop: slate left, sticky slip with ladder right. phone: title, slip, slate, sticky totals bar */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1310);--ink:light-dark(#0e1712,#e8efe9);--mut:light-dark(#56655c,#93a39a);--line:light-dark(#dfe6e1,#22312a);--panel:light-dark(#f5f8f6,#111c17);--turf:light-dark(#0f6b3a,#2fa766);--turf2:light-dark(#0b5a30,#17432c);--tint:light-dark(#e6f2ea,#13291d);--gold:light-dark(#9a6a00,#f0b429);--red:light-dark(#b8322a,#ff7a6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+.g{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.field{background:var(--turf2);background-image:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),rgba(255,255,255,.16) calc(10% - 2px) 10%);color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 26px);padding-bottom:22px}
+.field .in{max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 24px}
+h1{font:700 clamp(36px,6vw,52px)/1.02 'Barlow Condensed',Inter,sans-serif;letter-spacing:-.01em;margin:0}
+.field p{margin:6px 0 0;color:#d9eadf;max-width:60ch;font-size:15px}
+.field a{color:#fff}
+.src{font-size:13px;background:rgba(0,0,0,.25);padding:6px 10px;border-radius:6px;color:#e7f2ea}
+main{max-width:1240px;margin:0 auto;display:grid;gap:28px;padding-block:24px 110px}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}.slip{position:sticky;top:16px;order:2}.slate{order:1}}
+h2{font:700 26px/1.1 'Barlow Condensed',Inter,sans-serif;margin:0 0 4px}
+.sub{color:var(--mut);font-size:14px;margin:0 0 14px}
+.auto{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 18px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.auto b{font-size:14px;margin-right:4px}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 14px;min-height:40px;font-weight:600;font-size:14px;font-variant-numeric:tabular-nums}
+.chip:hover{border-color:var(--turf)}
+.game{border:1px solid var(--line);border-radius:10px;margin-bottom:12px;overflow:hidden}
+.gh{display:flex;justify-content:space-between;gap:8px;padding:8px 12px;background:var(--panel);font-size:13px;color:var(--mut);border-bottom:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:minmax(0,1.3fr) repeat(3,minmax(0,1fr));gap:6px;padding:8px 10px;align-items:center}
+.grid .hd{font-size:12px;color:var(--mut);text-align:center}
+.tm{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}
+.dot{width:10px;height:22px;border-radius:2px;flex:none}
+.tm small{color:var(--mut);font-weight:400;font-size:12px}
+.pick{border:1px solid var(--line);background:var(--bg);border-radius:8px;min-height:48px;padding:4px 2px;display:grid;place-content:center;text-align:center;line-height:1.2;font-size:14px;font-variant-numeric:tabular-nums}
+.pick span{display:block;font-size:12px;color:var(--mut)}
+.pick:hover{border-color:var(--turf)}
+.pick.on{background:var(--turf);border-color:var(--turf);color:#fff}
+.pick.on span{color:#dff0e5}
+.pick:disabled{opacity:.35;cursor:default}
+.slip{border:1px solid var(--line);border-radius:12px;padding:18px;background:var(--bg)}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.clear{border:0;background:none;color:var(--mut);text-decoration:underline;font-size:14px;padding:6px 0}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.fig{background:var(--panel);border-radius:8px;padding:10px 12px}
+.fig small{display:block;color:var(--mut);font-size:13px}
+.fig b{font:700 30px/1.1 'Barlow Condensed',Inter,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fig.money b{color:var(--gold)}.fig.cut b{color:var(--red)}.fig.hit b{color:var(--turf)}
+.stake{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--mut)}
+.stake input{width:7em;font:600 16px Inter,sans-serif;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.ladder{margin:16px 0 6px}
+.rung{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:8px 0;border-top:1px dashed var(--line)}
+.rung:first-child{border-top:0}
+.rl{display:flex;gap:8px;align-items:center;font-weight:600;font-size:15px;flex-wrap:wrap}
+.rl small{font-weight:400;color:var(--mut);font-size:13px}
+.rv{text-align:right;font-variant-numeric:tabular-nums;font-weight:700;color:var(--gold);white-space:nowrap}
+.bar{grid-column:1/-1;display:flex;align-items:center;gap:8px}
+.track{flex:1;height:14px;background:var(--tint);border-radius:3px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--turf);transition:width .35s}
+.bar em{font-style:normal;font-size:13px;width:3.6em;text-align:right;font-variant-numeric:tabular-nums}
+.adj{grid-column:1/-1;display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mut);flex-wrap:wrap}
+.adj button{border:1px solid var(--line);background:var(--bg);border-radius:6px;width:34px;height:30px}
+.adj .x{margin-left:auto;width:auto;padding:0 10px}
+.warn{grid-column:1/-1;font-size:13px;color:var(--red)}
+.note{font-size:13px;color:var(--mut);margin:8px 0 0}
+.empty{padding:28px 10px;text-align:center;color:var(--mut)}
+h3{font:700 20px/1.2 'Barlow Condensed',Inter,sans-serif;margin:22px 0 8px}
+.dist{display:grid;gap:4px}
+.dr{display:grid;grid-template-columns:4.5em minmax(0,1fr) 3.6em;gap:8px;align-items:center;font-size:13px;font-variant-numeric:tabular-nums}
+.dr .track{height:12px}.dr.win .track i{background:var(--gold)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:7px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--mut);font-size:13px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.btn{border:0;background:var(--turf);color:#fff;border-radius:8px;padding:11px 16px;font-weight:600;min-height:44px}
+.btn.ghost{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+textarea{width:100%;min-height:120px;margin-top:10px;font:13px/1.4 ui-monospace,monospace;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--panel);color:var(--ink)}
+.dock{position:fixed;left:0;right:0;bottom:0;background:var(--turf2);color:#fff;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));font-variant-numeric:tabular-nums;z-index:5}
+.dock b{font:700 22px 'Barlow Condensed',Inter,sans-serif}
+.dock a{color:#fff;font-weight:600}
+@media(min-width:900px){.dock{display:none}main{padding-bottom:40px}}
+.foot{max-width:1240px;margin:0 auto;padding-block:0 120px;color:var(--mut);font-size:13px}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}th:nth-child(6),td:nth-child(6){display:none}}
+@media(max-width:420px){.grid{grid-template-columns:minmax(0,1fr) repeat(3,minmax(0,1fr))}.tm small{display:none}.pick{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.track i{transition:none}}
+</style>
+</head>
+<body>
+<header class="field g"><div class="in">
+  <div><h1>Slate Parlay Builder</h1>
+  <p>Pick legs from any game on the NFL slate. See the real chance it hits, what the book keeps, and how a round robin changes the risk.</p></div>
+  <div class="src" id="src">Loading DraftKings lines…</div>
+</div></header>
+
+<main class="g">
+  <section class="slip" id="slip" aria-live="polite"></section>
+  <section class="slate">
+    <h2>The slate</h2>
+    <p class="sub">Tap a price to add it. Tap again to remove. One side per market per game.</p>
+    <div class="auto"><b>Auto-build to</b><span id="targets"></span><span id="automsg" class="sub" style="margin:0;width:100%" role="status"></span></div>
+    <div id="games"></div>
+  </section>
+</main>
+<p class="foot g">Chances are the no-vig price: the book's two-sided odds with its cut removed, which is the market's own estimate. Use "your read" to bet an opinion. Estimates, not guarantees. 21+. Problem gambling help: 1-800-GAMBLER.</p>
+<div class="dock" id="dock"></div>
+
+<script>
+{
+const SAMPLE = [
+  ['DAL','Cowboys','#003594','PHI','Eagles','#004c54','13:00',-6.5,-110,-110,46.5,-110,-110,-270,220],
+  ['KC','Chiefs','#e31837','BUF','Bills','#00338d','16:25',-2.5,-115,-105,49.5,-108,-112,-140,118],
+  ['GB','Packers','#203731','DET','Lions','#0076b6','13:00',-3.5,-110,-110,51.5,-110,-110,-185,154],
+  ['CIN','Bengals','#fb4f14','BAL','Ravens','#241773','13:00',-4.5,-108,-112,50.5,-110,-110,-205,170],
+  ['SF','49ers','#aa0000','SEA','Seahawks','#002244','16:05',1.5,-112,-108,44.5,-105,-115,102,-122],
+  ['LAC','Chargers','#0080c6','DEN','Broncos','#fb4f14','20:20',-2.5,-105,-115,41.5,-110,-110,-135,114],
+  ['MIA','Dolphins','#008e97','NYJ','Jets','#125740','13:00',3,-115,-105,42.5,-110,-110,130,-155],
+  ['HOU','Texans','#03202f','JAX','Jaguars','#006778','13:00',2.5,-110,-110,44.5,-112,-108,120,-142],
+].map((r,i)=>({id:'s'+i,away:{abbr:r[0],name:r[1],color:r[2]},home:{abbr:r[3],name:r[4],color:r[5]},date:`2026-12-06T${r[6]}:00-05:00`,
+  o:{sp:r[7],spH:r[8],spA:r[9],tot:r[10],ov:r[11],un:r[12],mlH:r[13],mlA:r[14]}}));
+const SEED = ['s0|spread|home','s2|total|over','s4|ml|away'];
+
+const dec = a => a > 0 ? 1 + a/100 : 1 + 100/-a;
+const toAm = d => d >= 2 ? Math.round((d-1)*100) : Math.round(-100/(d-1));
+const fA = a => a == null ? '—' : a > 0 ? '+'+a : ''+a;
+const fL = n => n > 0 ? '+'+n : ''+n;
+const pct = (p,d=1) => (p*100).toFixed(p < .01 && p > 0 ? 2 : d)+'%';
+const usd = v => '$'+(v >= 1000 ? Math.round(v).toLocaleString() : v.toFixed(2));
+const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pn = x => { if (x == null) return null; if (String(x).toUpperCase()==='EVEN') return 100; const n = parseFloat(String(x).replace(/[ou,]/g,'')); return isNaN(n) ? null : n; };
+
+let games = [], live = false;
+let S = {legs: [], stake: 10};
+try { const s = JSON.parse(localStorage.getItem('pb:slip')); if (s) S = {legs: s.legs || [], stake: s.stake || 10, saved: true}; } catch {}
+const save = () => { try { localStorage.setItem('pb:slip', JSON.stringify({legs: S.legs, stake: S.stake})); } catch {} };
+
+// Both sides of a market; the fair (no-vig) chance removes the book's overround.
+function market(g, m) {
+  const o = g.o;
+  if (m === 'spread' && o.sp != null) return {a:{side:'home',price:o.spH ?? -110,label:`${g.home.abbr} ${fL(o.sp)}`},b:{side:'away',price:o.spA ?? -110,label:`${g.away.abbr} ${fL(-o.sp)}`}};
+  if (m === 'total' && o.tot != null) return {a:{side:'over',price:o.ov ?? -110,label:`Over ${o.tot}`},b:{side:'under',price:o.un ?? -110,label:`Under ${o.tot}`}};
+  if (m === 'ml' && o.mlH != null && o.mlA != null) return {a:{side:'home',price:o.mlH,label:`${g.home.abbr} ML`},b:{side:'away',price:o.mlA,label:`${g.away.abbr} ML`}};
+  return null;
+}
+function leg(key) {
+  const [gid, m, side] = key.split('|'), g = games.find(x => x.id === gid), mk = g && market(g, m);
+  if (!mk) return null;
+  const me = mk.a.side === side ? mk.a : mk.b, other = me === mk.a ? mk.b : mk.a;
+  const ia = 1/dec(me.price), ib = 1/dec(other.price), fair = ia/(ia+ib);
+  return {key, g, m, side, price: me.price, d: dec(me.price), fair, hold: 1 - 1/(ia+ib), label: me.label,
+    team: m === 'total' ? null : side, game: `${g.away.abbr} @ ${g.home.abbr}`};
+}
+const prob = l => { const a = S.legs.find(x => x.key === l.key)?.adj || 0; return Math.min(.99, Math.max(.01, l.fair + a/100)); };
+
+// Joint chance, game by game. Moneyline and spread in one game are tied together, so they are not multiplied.
+function joint(ls) {
+  const by = {}; ls.forEach(l => (by[l.g.id] ||= []).push(l));
+  let P = 1; const flags = {};
+  for (const id in by) {
+    const g = by[id], ml = g.find(l => l.m === 'ml'), sp = g.find(l => l.m === 'spread'), rest = g.filter(l => l !== ml && l !== sp);
+    let p = 1;
+    if (ml && sp) {
+      if (ml.side === sp.side) { p = Math.min(prob(ml), prob(sp)); flags[id] = 'Same team ML and spread: one implies the other, so the chance is the weaker leg, not the product. DraftKings only takes this as a Same Game Parlay, at a lower price.'; }
+      else { p = Math.max(0, prob(ml) + prob(sp) - 1); flags[id] = p < .02 ? 'These two legs can almost never both win.' : 'Opposite sides of ML and spread: this only wins on a narrow margin. Same Game Parlay only.'; }
+    } else { if (ml) p *= prob(ml); if (sp) p *= prob(sp); }
+    rest.forEach(l => p *= prob(l));
+    P *= p;
+  }
+  return {P, flags};
+}
+function hits(ps) { let d = [1]; ps.forEach(p => { const n = Array(d.length+1).fill(0); d.forEach((v,k) => { n[k] += v*(1-p); n[k+1] += v*p; }); d = n; }); return d; }
+function combos(arr, k, start = 0, cur = [], out = []) { if (cur.length === k) { out.push(cur.slice()); return out; } for (let i = start; i < arr.length; i++) { cur.push(arr[i]); combos(arr, k, i+1, cur, out); cur.pop(); } return out; }
+
+function toggle(key) {
+  const [gid, m] = key.split('|'), i = S.legs.findIndex(x => x.key === key);
+  if (i >= 0) S.legs.splice(i, 1);
+  else { S.legs = S.legs.filter(x => !x.key.startsWith(`${gid}|${m}|`)); S.legs.push({key, adj: 0}); }
+  save(); render();
+}
+
+// Auto-build: the fewest legs with the smallest cut that reach the target price.
+function autobuild(target, seed) {
+  const D = dec(target); let rnd = seed || 1; const r = () => (rnd = rnd*16807 % 2147483647)/2147483647;
+  const cands = games.map(g => ['spread','total','ml'].flatMap(m => { const mk = market(g, m); return mk ? [mk.a, mk.b].map(s => leg(`${g.id}|${m}|${s.side}`)) : []; }).filter(l => l.d >= 1.18));
+  let best = null;
+  for (let n = 1; n <= Math.min(7, games.length); n++) {
+    const want = Math.log(D)/n;
+    const pick = cands.map(c => c.map(l => ({l, s: Math.abs(Math.log(l.d) - want) + l.hold*3 + r()*.08})).sort((a,b) => a.s-b.s)[0]).filter(Boolean).sort((a,b) => a.s-b.s).slice(0, n).map(x => x.l);
+    if (pick.length < n) break;
+    const d = pick.reduce((a,l) => a*l.d, 1);
+    if (d < D*.97 || d > D*1.7) continue;
+    const keep = pick.reduce((a,l) => a*l.fair*l.d, 1);
+    if (!best || keep > best.keep + 1e-9) best = {pick, keep};
+  }
+  const msg = document.getElementById('automsg');
+  if (!best) { msg.textContent = `This slate can't reach +${target} with one leg per game.`; return; }
+  msg.textContent = '';
+  S.legs = best.pick.map(l => ({key: l.key, adj: 0})); S.lastTarget = target; save(); render();
+}
+
+function renderGames() {
+  const cell = (g, m, side) => { const mk = market(g, m); if (!mk) return `<button class="pick" disabled>—</button>`;
+    const s = mk.a.side === side ? mk.a : mk.b, key = `${g.id}|${m}|${side}`, on = S.legs.some(x => x.key === key);
+    const top = m === 'spread' ? fL(side === 'home' ? g.o.sp : -g.o.sp) : m === 'total' ? (side === 'over' ? 'O ' : 'U ')+g.o.tot : fA(s.price);
+    return `<button class="pick${on?' on':''}" data-k="${esc(key)}" aria-pressed="${on}">${esc(top)}${m === 'ml' ? '' : `<span>${esc(fA(s.price))}</span>`}</button>`; };
+  const t = d => { try { return new Date(d).toLocaleString([], {weekday:'short', hour:'numeric', minute:'2-digit'}); } catch { return ''; } };
+  document.getElementById('games').innerHTML = games.map(g => `<div class="game"><div class="gh"><span>${esc(g.away.name)} at ${esc(g.home.name)}</span><span>${esc(t(g.date))}</span></div>
+    <div class="grid"><span></span><span class="hd">Spread</span><span class="hd">Total</span><span class="hd">Money</span>
+    <span class="tm"><i class="dot" style="background:${esc(g.away.color)}"></i>${esc(g.away.abbr)} <small>${esc(g.away.name)}</small></span>${cell(g,'spread','away')}${cell(g,'total','over')}${cell(g,'ml','away')}
+    <span class="tm"><i class="dot" style="background:${esc(g.home.color)}"></i>${esc(g.home.abbr)} <small>${esc(g.home.name)}</small></span>${cell(g,'spread','home')}${cell(g,'total','under')}${cell(g,'ml','home')}</div></div>`).join('')
+    || `<div class="empty">No games with posted lines right now.</div>`;
+  document.getElementById('targets').innerHTML = [150, 300, 600, 1000, 2500].map(v => `<button class="chip" data-t="${v}">+${v}</button>`).join('');
+}
+
+function renderSlip() {
+  const ls = S.legs.map(x => leg(x.key)).filter(Boolean), el = document.getElementById('slip'), dock = document.getElementById('dock');
+  if (!ls.length) { el.innerHTML = `<h2>Your parlay</h2><div class="empty"><b>No legs yet</b><p>Tap any price on the slate, or auto-build to a target price.</p></div>`; dock.innerHTML = `<span>No legs yet</span><a href="#slip">Slip</a>`; return; }
+  const stake = Math.max(0, +S.stake || 0), D = ls.reduce((a,l) => a*l.d, 1), {P, flags} = joint(ls);
+  const mkt = ls.reduce((a,l) => a*l.fair, 1), cut = 1 - mkt*D, ev = P*D - 1;
+  const yourRead = S.legs.some(x => x.adj);
+  let cum = 1, pay = stake;
+  const rungs = ls.map((l, i) => { cum *= prob(l); pay *= l.d; const a = S.legs.find(x => x.key === l.key).adj;
+    return `<div class="rung"><div class="rl">${esc(l.label)} <small>${esc(l.game)} · ${esc(fA(l.price))} · cut ${pct(l.hold)}</small></div><div class="rv">${usd(pay)}</div>
+    <div class="bar"><span class="track"><i style="width:${(cum*100).toFixed(2)}%"></i></span><em>${pct(cum)}</em></div>
+    <div class="adj">Your read: ${pct(prob(l))}${a ? ` (market ${pct(l.fair)})` : ''}<button data-adj="${esc(l.key)}" data-d="-2" aria-label="Lower">−</button><button data-adj="${esc(l.key)}" data-d="2" aria-label="Raise">+</button><button class="x" data-k="${esc(l.key)}">Remove</button></div>
+    ${flags[l.g.id] && (l.m === 'spread') ? `<div class="warn">${esc(flags[l.g.id])}</div>` : ''}</div>`; }).join('');
+  const dist = hits(ls.map(prob)), n = ls.length;
+  const distH = dist.map((p, k) => ({p, k})).reverse().map(({p, k}) => `<div class="dr${k === n ? ' win' : ''}"><span>${k} of ${n}</span><span class="track"><i style="width:${(p*100/Math.max(...dist)).toFixed(1)}%"></i></span><span>${pct(p)}</span></div>`).join('');
+  let rr = '';
+  if (n >= 3 && n <= 10) {
+    const rows = []; for (let k = 2; k < n; k++) { const cs = combos(ls, k); let exp = 0, max = 0;
+      cs.forEach(c => { const d = c.reduce((a,l) => a*l.d, 1); exp += joint(c).P*d*stake; max += d*stake; });
+      rows.push(`<tr><td>By ${k}s</td><td>${cs.length}</td><td>${usd(cs.length*stake)}</td><td>${usd(max)}</td><td>${usd(exp)}</td><td>${pct(exp/(cs.length*stake||1)-1)}</td></tr>`); }
+    rr = `<h3>Round robin at ${usd(stake)} a ticket</h3><div class="scroll"><table><thead><tr><th>Type</th><th>Tickets</th><th>Cost</th><th>All hit</th><th>Expected</th><th>Return</th></tr></thead><tbody>${rows.join('')}<tr><td>Full parlay</td><td>1</td><td>${usd(stake)}</td><td>${usd(D*stake)}</td><td>${usd(P*D*stake)}</td><td>${pct(ev)}</td></tr></tbody></table></div><p class="note">Smaller pieces survive a missed leg but pay the book's cut on every ticket.</p>`;
+  }
+  el.innerHTML = `<div class="top"><h2>Your ${n}-leg parlay</h2><button class="clear" data-clear>Clear slip</button></div>
+    <div class="figs"><div class="fig"><small>Odds</small><b>${fA(toAm(D))}</b></div><div class="fig money"><small>Pays</small><b>${usd(D*stake)}</b></div>
+    <div class="fig hit"><small>Chance it hits</small><b>${pct(P)}</b></div><div class="fig cut"><small>${yourRead ? 'Your edge' : "Book's cut"}</small><b>${yourRead ? (ev >= 0 ? '+' : '')+pct(ev) : pct(cut)}</b></div></div>
+    <label class="stake">Stake <input id="stake" type="number" inputmode="decimal" min="0" step="1" value="${esc(stake)}"> fair price would be ${fA(toAm(1/Math.max(P,1e-6)))}</label>
+    <div class="ladder">${rungs}</div>
+    <p class="note">Green bar: chance you're still alive after each leg. Gold: what the ticket pays if it gets there. ${n > 1 ? `Each extra leg compounds the book's cut; this one keeps ${pct(cut)} of the true value.` : ''}</p>
+    <h3>How many legs land</h3><div class="dist">${distH}</div><p class="note">Treats legs as independent.</p>${rr}
+    <div class="acts"><button class="btn" data-copy>Copy slip</button>${S.lastTarget ? `<button class="btn ghost" data-t="${S.lastTarget}" data-shuffle>Another +${S.lastTarget} build</button>` : ''}</div><div id="copyout"></div>`;
+  dock.innerHTML = `<span>${n} legs · <b>${fA(toAm(D))}</b> · ${pct(P)} to hit</span><a href="#slip">Slip</a>`;
+}
+function render() { renderGames(); renderSlip(); }
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.k) return toggle(b.dataset.k);
+  if (b.dataset.adj) { const x = S.legs.find(l => l.key === b.dataset.adj); x.adj = Math.max(-30, Math.min(30, x.adj + +b.dataset.d)); save(); return renderSlip(); }
+  if (b.hasAttribute('data-clear')) { S.legs = []; S.lastTarget = null; save(); return render(); }
+  if (b.dataset.t) return autobuild(+b.dataset.t, b.hasAttribute('data-shuffle') ? Date.now() % 100000 + 7 : 7);
+  if (b.hasAttribute('data-copy')) {
+    const ls = S.legs.map(x => leg(x.key)).filter(Boolean), D = ls.reduce((a,l) => a*l.d, 1);
+    const txt = `${ls.length}-leg NFL parlay ${fA(toAm(D))}\n` + ls.map(l => `• ${l.label} (${l.game}) ${fA(l.price)}`).join('\n') + `\n${usd(+S.stake||0)} to win ${usd((+S.stake||0)*(D-1))}`;
+    const out = document.getElementById('copyout');
+    Promise.resolve().then(() => navigator.clipboard.writeText(txt)).then(() => { b.textContent = 'Copied'; }, () => { out.innerHTML = `<textarea readonly aria-label="Slip text">${esc(txt)}</textarea>`; });
+  }
+});
+document.addEventListener('input', e => { if (e.target.id === 'stake') { S.stake = e.target.value; save(); clearTimeout(S.tm); S.tm = setTimeout(() => { renderSlip(); const i = document.getElementById('stake'); i.focus(); i.setSelectionRange?.(99,99); }, 450); } });
+
+// Live DraftKings lines from ESPN's public feed; the sample slate stands in when the feed is unreachable.
+async function load() {
+  const src = document.getElementById('src');
+  try {
+    const r = await fetch('https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard', {cache: 'no-store'});
+    if (!r.ok) throw 0;
+    const d = await r.json();
+    games = (d.events || []).flatMap(e => { try {
+      const c = e.competitions[0]; if (c.status?.type?.state !== 'pre') return [];
+      const t = h => { const x = c.competitors.find(q => q.homeAway === h).team; return {abbr: x.abbreviation, name: x.shortDisplayName || x.name, color: '#'+(x.color || '555555')}; };
+      const o = (c.odds || []).find(x => x.provider?.id === '100') || (c.odds || [])[0]; if (!o) return [];
+      const cur = x => x?.close || x?.current;
+      const g = {id: e.id, date: e.date, home: t('home'), away: t('away'), o: {
+        sp: pn(cur(o.pointSpread?.home)?.line) ?? o.spread ?? null, spH: pn(cur(o.pointSpread?.home)?.odds) ?? -110, spA: pn(cur(o.pointSpread?.away)?.odds) ?? -110,
+        tot: pn(cur(o.total?.over)?.line) ?? o.overUnder ?? null, ov: pn(cur(o.total?.over)?.odds) ?? -110, un: pn(cur(o.total?.under)?.odds) ?? -110,
+        mlH: pn(cur(o.moneyline?.home)?.odds) ?? o.homeTeamOdds?.moneyLine ?? null, mlA: pn(cur(o.moneyline?.away)?.odds) ?? o.awayTeamOdds?.moneyLine ?? null}};
+      return g.o.sp != null || g.o.tot != null || g.o.mlH != null ? [g] : [];
+    } catch { return []; } });
+    if (!games.length) throw 0;
+    live = true; src.textContent = `Live DraftKings lines · Week ${d.week?.number ?? ''} · ${games.length} games`;
+  } catch {
+    games = SAMPLE; src.textContent = 'Sample slate: live lines unavailable here';
+  }
+  S.legs = S.legs.filter(x => leg(x.key));
+  if (!S.legs.length && !live && !S.saved) S.legs = SEED.map(key => ({key, adj: 0}));
+  render();
+}
+render(); load();
+}
+</script>
+</body>
+</html>
