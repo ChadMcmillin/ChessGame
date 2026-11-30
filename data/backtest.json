@@ -1,0 +1,258 @@
+{
+ "generated": "2026-11-30T23:07:28.362Z",
+ "season": 2026,
+ "weeks": [
+  4,
+  12
+ ],
+ "note": "Closing DraftKings lines; only information from before each week. Injury and teammates-out signals are not available for past weeks.",
+ "baseline": {
+  "n": 1644,
+  "hits": 771
+ },
+ "duo": {
+  "n": 16,
+  "hits": 5,
+  "picks": [
+   {
+    "week": 5,
+    "game": "TB @ DAL",
+    "name": "CeeDee Lamb",
+    "pos": "WR",
+    "stat": "Receptions",
+    "line": 6.5,
+    "actual": 2,
+    "hit": false,
+    "score": 65,
+    "tier": "Solid",
+    "stack": false
+   },
+   {
+    "week": 5,
+    "game": "MIN @ NO",
+    "name": "Chris Olave",
+    "pos": "WR",
+    "stat": "Receptions",
+    "line": 6.5,
+    "actual": 4,
+    "hit": false,
+    "score": 64,
+    "tier": "Solid",
+    "stack": false
+   },
+   {
+    "week": 6,
+    "game": "ARI @ LAR",
+    "name": "Matthew Stafford",
+    "pos": "QB",
+    "stat": "Pass+Rush Yds",
+    "line": 284.5,
+    "actual": 222,
+    "hit": false,
+    "score": 71,
+    "tier": "Solid",
+    "stack": false
+   },
+   {
+    "week": 6,
+    "game": "ARI @ LAR",
+    "name": "Trey McBride",
+    "pos": "TE",
+    "stat": "Receptions",
+    "line": 6.5,
+    "actual": 7,
+    "hit": true,
+    "score": 62,
+    "tier": "Solid",
+    "stack": false
+   },
+   {
+    "week": 7,
+    "game": "TB @ CAR",
+    "name": "Bryce Young",
+    "pos": "QB",
+    "stat": "Pass Yds",
+    "line": 255.5,
+    "actual": 163,
+    "hit": false,
+    "score": 68,
+    "tier": "Solid",
+    "stack": false
+   },
+   {
+    "week": 7,
+    "game": "TB @ CAR",
+    "name": "Chuba Hubbard",
+    "pos": "RB",
+    "stat": "Rush+Rec Yds",
+    "line": 85.5,
+    "actual": 60,
+    "hit": false,
+    "score": 65,
+    "tier": "Solid",
+    "stack": false
+   },
+   {
+    "week": 8,
+    "game": "LV @ NYJ",
+    "name": "Kirk Cousins",
+    "pos": "QB",
+    "stat": "Pass Yds",
+    "line": 230.5,
+    "actual": 247,
+    "hit": true,
+    "score": 64,
+    "tier": "Solid",
+    "stack": false
+   },
+   {
+    "week": 8,
+    "game": "IND @ JAX",
+    "name": "Tyler Warren",
+    "pos": "TE",
+    "stat": "Receptions",
+    "line": 4.5,
+    "actual": 4,
+    "hit": false,
+    "score": 60,
+    "tier": "Solid",
+    "stack": false
+   },
+   {
+    "week": 9,
+    "game": "NYG @ PHI",
+    "name": "Malik Nabers",
+    "pos": "WR",
+    "stat": "Receptions",
+    "line": 5.5,
+    "actual": 5,
+    "hit": false,
+    "score": 75,
+    "tier": "Strong",
+    "stack": false
+   },
+   {
+    "week": 9,
+    "game": "DET @ MIA",
+    "name": "Jahmyr Gibbs",
+    "pos": "RB",
+    "stat": "Rush Yds",
+    "line": 97.5,
+    "actual": 74,
+    "hit": false,
+    "score": 62,
+    "tier": "Solid",
+    "stack": false
+   },
+   {
+    "week": 10,
+    "game": "SEA @ LV",
+    "name": "Jaxon Smith-Njigba",
+    "pos": "WR",
+    "stat": "Rec Yds",
+    "line": 90.5,
+    "actual": 171,
+    "hit": true,
+    "score": 56,
+    "tier": "Lean",
+    "stack": false
+   },
+   {
+    "week": 10,
+    "game": "MIA @ IND",
+    "name": "Seth McGowan",
+    "pos": "RB",
+    "stat": "Rush Yds",
+    "line": 25.5,
+    "actual": 77,
+    "hit": true,
+    "score": 53,
+    "tier": "Lean",
+    "stack": false
+   },
+   {
+    "week": 11,
+    "game": "NO @ CHI",
+    "name": "Caleb Williams",
+    "pos": "QB",
+    "stat": "Pass Yds",
+    "line": 239.5,
+    "actual": 181,
+    "hit": false,
+    "score": 66,
+    "tier": "Solid",
+    "stack": false
+   },
+   {
+    "week": 11,
+    "game": "MIA @ BUF",
+    "name": "James Cook III",
+    "pos": "RB",
+    "stat": "Rush Yds",
+    "line": 94.5,
+    "actual": 89,
+    "hit": false,
+    "score": 62,
+    "tier": "Solid",
+    "stack": false
+   },
+   {
+    "week": 12,
+    "game": "LV @ CLE",
+    "name": "Deshaun Watson",
+    "pos": "QB",
+    "stat": "Pass Yds",
+    "line": 201.5,
+    "actual": 270,
+    "hit": true,
+    "score": 64,
+    "tier": "Solid",
+    "stack": false
+   },
+   {
+    "week": 12,
+    "game": "KC @ BUF",
+    "name": "Josh Allen",
+    "pos": "QB",
+    "stat": "Pass Yds",
+    "line": 217.5,
+    "actual": 81,
+    "hit": false,
+    "score": 60,
+    "tier": "Solid",
+    "stack": false
+   }
+  ]
+ },
+ "gameTop": {
+  "n": 114,
+  "hits": 46
+ },
+ "bands": [
+  {
+   "lo": 0,
+   "hi": 50,
+   "n": 1567,
+   "hits": 744
+  },
+  {
+   "lo": 50,
+   "hi": 60,
+   "n": 57,
+   "hits": 22
+  },
+  {
+   "lo": 60,
+   "hi": 70,
+   "n": 17,
+   "hits": 5
+  },
+  {
+   "lo": 70,
+   "hi": 101,
+   "n": 3,
+   "hits": 0
+  }
+ ],
+ "weeksBothHit": 1
+}

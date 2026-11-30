@@ -97,31 +97,28 @@ test('one huge game cannot carry a line the player rarely clears', () => {
   assert.ok(r.pOver < r.pModel, 'hit rate pulls the estimate down');
 });
 
-test('spotlight: only players whose evidence all lines up, two at most', () => {
-  const yards = [95, 88, 92, 70, 85, 60, 80, 75, 66, 72]; // rising, clears 70.5 in 8 of 10
-  const log = yards.map((v, i) => ({ s: { receivingYards: v, receivingTargets: i < 3 ? 10 : 7 } }));
-  const r = X.rateProp({ log, typeId: 13, line: 70.5, opp: { passYds: 250 }, lg: { passYds: 220 } });
-  const base = { r, typeId: 13, log, pos: 'WR', injury: null, implied: 26 };
-  const star = X.shineCase(base);
-  assert.ok(star.qualifies, JSON.stringify(star.checks));
-  assert.equal(star.backed, 4);
-  // Any gate failing knocks them out, however good the rest looks.
-  assert.ok(!X.shineCase({ ...base, injury: { status: 'Questionable' } }).qualifies);
-  // A small catches line is never a "big night", even when everything else agrees.
-  const recLog = log.map((x) => ({ s: { ...x.s, receptions: 4 } }));
-  const small = X.rateProp({ log: recLog, typeId: 14, line: 2.5, opp: null, lg: {} });
-  assert.ok(!X.shineCase({ ...base, r: small, typeId: 14, log: recLog }).qualifies);
-  // No momentum (form and usage both falling) means no spotlight.
-  const fading = yards.slice().reverse().map((v, i) => ({ s: { receivingYards: v, receivingTargets: i < 3 ? 5 : 9 } }));
-  const rf = X.rateProp({ log: fading, typeId: 13, line: 70.5, opp: { passYds: 250 }, lg: { passYds: 220 } });
-  assert.ok(!X.shineCase({ ...base, r: rf, log: fading }).qualifies);
+test('duo: always two different players, stacked when a passing partner is close behind', () => {
+  const c = (pid, team, pos, score, eligible = true) => ({ pid, team, pos, score, eligible });
+  const plain = X.pickDuo([c('a', 'T1', 'RB', 80), c('a', 'T1', 'RB', 90), c('b', 'T2', 'WR', 70), c('z', 'T3', 'WR', 99, false)]);
+  assert.deepEqual(plain.duo.map((x) => [x.pid, x.score]), [['a', 90], ['b', 70]]);
+  assert.equal(plain.stack, false);
+  const stacked = X.pickDuo([c('qb', 'T1', 'QB', 80), c('wr2', 'T2', 'WR', 70), c('wr1', 'T1', 'WR', 66)]);
+  assert.deepEqual(stacked.duo.map((x) => x.pid), ['qb', 'wr1']);
+  assert.equal(stacked.stack, true);
+});
 
-  // Two players at most, one line each.
-  const mk = (pid, score, qualifies) => ({ pid, score, qualifies, clean: true });
-  const out = X.pickSpotlight([mk('a', 0.9, true), mk('a', 0.95, true), mk('b', 0.8, true), mk('c', 0.85, true), mk('d', 0.99, false)]);
-  assert.deepEqual(out.picks.map((c) => [c.pid, c.score]), [['a', 0.95], ['c', 0.85]]);
-  assert.deepEqual(out.closest, []);
-  const none = X.pickSpotlight([mk('x', 0.7, false), mk('y', 0.8, false), mk('z', 0.6, false)]);
-  assert.deepEqual(none.picks, []);
-  assert.deepEqual(none.closest.map((c) => c.pid), ['y', 'x']);
+test('defence vs position learns from game logs and only from earlier weeks', () => {
+  const log = (vals) => vals.map((v, i) => ({ week: i + 1, oppId: i === 3 ? 'SOFT' : 'X' + i, s: { receivingYards: v } }));
+  const entries = [{ pos: 'WR', log: log([50, 50, 50, 150]) }, { pos: 'WR', log: log([60, 60, 60, 180]) }];
+  const all = X.buildDvp(entries);
+  assert.ok(all.SOFT.WR.raw > 1 && all.SOFT.WR.n === 2);
+  assert.equal(X.buildDvp(entries, 4).SOFT, undefined); // week 4 not yet played
+});
+
+test('teammates out: only fresh absences open up volume', () => {
+  const p = (id, pos, gp, tgt) => ({ id, short: id, pos, gp, pa: [0, 0, 0, 0, 0], ru: [0, 0, 0, 0], re: [0, tgt, 0, 0, 0, 0] });
+  const team = [p('me', 'WR', 10, 60), p('star', 'WR', 10, 90), p('te', 'TE', 10, 50), p('longgone', 'WR', 3, 30)];
+  const fresh = X.opportunity(team[0], team, new Set(['star']));
+  assert.ok(Math.abs(fresh.vol - 9 * (6 / 21)) < 1e-9 && fresh.names[0] === 'star');
+  assert.equal(X.opportunity(team[0], team, new Set(['longgone'])).vol, 0);
 });

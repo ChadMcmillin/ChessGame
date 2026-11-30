@@ -125,23 +125,48 @@ th{font-weight:600;color:var(--mut)}
 .key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mut);margin:0 0 10px}
 .key i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--turf);margin-right:5px;vertical-align:0}
 .key i.u{background:var(--mut);opacity:.55}.key i.l{width:2px;height:11px;border-radius:0;background:var(--ink)}.key i.p{border-radius:0;background:var(--amber);transform:rotate(45deg)}
-.shines{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));margin:6px 0 8px}
-.shine{border:1px solid var(--line);border-top:8px solid var(--tc);border-radius:12px;padding:14px 16px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;background:var(--bg)}
-.shine.miss{border-top-color:var(--line)}
-.shine .tag{grid-column:1/-1;font-size:13px;font-weight:600;color:var(--mut)}
-.shine .nm{font:700 clamp(30px,5vw,40px)/1.02 'Barlow Condensed',Inter,sans-serif}
-.shine .nm a{text-decoration:none}
-.shine .sub{font-size:14px;color:var(--mut)}
-.shine .pr{font:700 26px/1.1 'Barlow Condensed',Inter,sans-serif;margin-top:4px}
-.shine .pc{grid-row:2/span 3;grid-column:2;text-align:right;font:700 56px/1 'Barlow Condensed',Inter,sans-serif;color:var(--turf);font-variant-numeric:tabular-nums}
-.shine .pc small{display:block;font:500 12px Inter,sans-serif;color:var(--mut);margin-top:4px}
-.checks{grid-column:1/-1;list-style:none;margin:6px 0 0;padding:0;display:grid;gap:5px;font-size:14px}
-.checks li{display:grid;grid-template-columns:22px minmax(0,1fr);align-items:start;line-height:1.4}
-.checks li::before{content:'';width:15px;height:15px;border-radius:50%;margin-top:2px;background:var(--turf) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
-.checks li.no{color:var(--mut)}
-.checks li.no::before{background:var(--tint) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5 5l6 6M11 5l-6 6' fill='none' stroke='%2393a39a' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") center/contain no-repeat}
-.checks li.gate{font-weight:600}
-.checks li.no.gate{color:var(--red)}
+.stars{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));margin:8px 0}
+.star{border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--bg);display:flex;flex-direction:column}
+.sband{background:var(--tc);color:var(--ti);display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;padding:16px}
+.face{position:relative;width:84px;height:84px;border-radius:50%;background:rgba(255,255,255,.18);overflow:hidden;display:grid;place-items:center;flex:none}
+.face b{font:700 30px 'Barlow Condensed',Inter,sans-serif}
+.face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;background:var(--tc)}
+.who2{display:grid;gap:2px;min-width:0}
+.rk{font:700 15px 'Barlow Condensed',Inter,sans-serif;opacity:.8}
+.rk::before{content:'Pick '}
+.nm{font:700 clamp(30px,4.4vw,40px)/1 'Barlow Condensed',Inter,sans-serif;text-decoration:none;color:inherit;overflow-wrap:anywhere}
+.meta{font-size:13px;opacity:.9}
+.tier{justify-self:start;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.92);color:#0e1712}
+.ring{width:80px;height:80px;background:var(--bg);border-radius:50%}
+.ring text{font:700 30px 'Barlow Condensed',Inter,sans-serif;fill:var(--ink)}
+.sbody{padding:12px 16px 14px;display:grid;gap:6px}
+.line{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.line .pr{font:700 28px/1.1 'Barlow Condensed',Inter,sans-serif}
+.line .pc{font:700 30px/1 'Barlow Condensed',Inter,sans-serif;color:var(--turf);white-space:nowrap}
+.line .pc small{font:500 12px Inter,sans-serif;color:var(--mut);margin-left:4px}
+.tonight{margin:0;font-size:15px;line-height:1.45}
+.tonight.warn{color:var(--amber);font-size:14px}
+.parts{display:grid;gap:7px;margin-top:4px}
+.part{display:grid;grid-template-columns:9.5em minmax(0,1fr) 3.6em;gap:2px 10px;align-items:center;font-size:13px}
+.part .pb,.band2 .pb{position:relative;height:8px;border-radius:4px;background:var(--tint);overflow:visible}
+.part .pb i,.band2 .pb i{display:block;height:100%;border-radius:4px;background:var(--turf)}
+.part .pv,.band2 .pv{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.part small{font-weight:400;color:var(--mut)}
+.part .pt{grid-column:1/-1;color:var(--mut);font-size:12.5px;margin-top:-3px}
+.parts.how .part{grid-template-columns:minmax(0,1fr) auto}
+.stack{font-size:14px;margin:4px 0 0;padding:8px 12px;border-left:4px solid var(--turf);background:var(--panel)}
+.track{margin-top:26px;border-top:1px solid var(--line);padding-top:4px}
+.track h3{font:700 24px 'Barlow Condensed',Inter,sans-serif;margin:16px 0 8px}
+.tfig{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:10px}
+.tfig div{background:var(--panel);border-radius:10px;padding:10px 12px;display:grid}
+.tfig b{font:700 34px/1.05 'Barlow Condensed',Inter,sans-serif;color:var(--turf)}
+.tfig span{font-size:13px;color:var(--mut)}
+.bands{display:grid;gap:6px;max-width:560px}
+.band2{display:grid;grid-template-columns:4em minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:13px}
+.band2 em{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);margin-left:-1px}
+td.hit{color:var(--turf);font-weight:700}td.miss{color:var(--red);font-weight:700}
+.track details summary{cursor:pointer;font-weight:600;padding:10px 0;min-height:44px}
+@media(max-width:600px){.sband{grid-template-columns:auto minmax(0,1fr);}.sband .ring{grid-column:1/-1;justify-self:end;margin-top:-56px;width:64px;height:64px}.face{width:64px;height:64px}.part{grid-template-columns:8em minmax(0,1fr) 3.2em}}
 .rule{font-size:13px;color:var(--mut);max-width:80ch;margin:0 0 10px}
 details.all{margin-top:22px;border-top:1px solid var(--line)}
 details.all>summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
@@ -275,6 +300,12 @@ function renderGame(id) {
 // ---------- beat the line: DraftKings prop lines against form ----------
 const upcoming = () => D.games.filter((g) => g.state === 'pre' && (!D.snap || Date.parse(g.date) > Date.now()));
 const FAMILY = { passYds: 'passing yards', cmp: 'completions', att: 'pass attempts', passTd: 'passing TDs', rushYds: 'rushing yards', car: 'carries', rec: 'catches', 'rushYds|passYds': 'rushing + passing yards' };
+// Defence against each position, learned from every game log loaded so far (rebuilt as more arrive).
+let dvpMemo = { at: -1, v: {} };
+function dvp() {
+  if (dvpMemo.at !== D.got) dvpMemo = { at: D.got, v: X.buildDvp(Object.entries(D.logs).filter(([, l]) => Array.isArray(l)).map(([pid, log]) => ({ pos: D.byId[pid]?.pos, log })).filter((e) => e.pos)) };
+  return dvpMemo.v;
+}
 function ratedFor(g) {
   const props = D.props[g.id], out = [];
   if (!Array.isArray(props)) return out;
@@ -282,7 +313,8 @@ function ratedFor(g) {
     const pl = D.byId[pr.pid], log = D.logs[pr.pid];
     if (!pl || !Array.isArray(log)) continue;
     const opp = pl.team === g.home.id ? g.away : g.home;
-    const r = X.rateProp({ log, typeId: pr.t, line: pr.line, opp: D.opp[opp.id], lg: D.lg });
+    const m = dvp()[opp.id]?.[pl.pos];
+    const r = X.rateProp({ log, typeId: pr.t, line: pr.line, opp: D.opp[opp.id], lg: D.lg, matchup: m && m.n >= 6 ? m : null });
     if (r) out.push({ g, pl, opp, pr, r, prob: S.side === 'over' ? r.pOver : 1 - r.pOver });
   }
   return out.sort((a, b) => b.prob - a.prob);
@@ -297,8 +329,8 @@ function strip(r, over) {
 function edgeRow({ g, pl, opp, pr, r, prob }) {
   const over = S.side === 'over';
   const hits = over ? r.hits : r.n - r.hits, hits5 = over ? r.hits5 : r.n5 - r.hits5;
-  const fam = FAMILY[X.PROP_STAT[pr.t][1]], dv = r.oppRaw - 1;
-  const oppNote = Math.abs(dv) >= 0.05 ? `${opp.abbr} allows ${Math.round(Math.abs(dv) * 100)}% ${dv > 0 ? 'more' : 'fewer'} ${fam} than average` : `${opp.abbr} is about average against ${fam}`;
+  const dv = r.oppRaw - 1;
+  const oppNote = Math.abs(dv) >= 0.05 ? `${opp.abbr} gives up ${Math.round(Math.abs(dv) * 100)}% ${dv > 0 ? 'more' : 'less'} than usual to ${pl.pos}s` : `${opp.abbr} is about average against ${pl.pos}s`;
   const moved = pr.open != null && pr.open !== r.line ? ` · line opened at ${pr.open}` : '';
   const flag = r.suspect ? '<span class="flag">Line is far from their form: role may have changed (injury, depth chart). Check the news. </span>'
     : r.fringe ? '<span class="flag">Small line for a fringe role. </span>' : '';
@@ -314,43 +346,73 @@ function progress() {
   const pending = D.got < D.need;
   return pending ? `<p class="note">Checking game logs: ${D.got} of ${D.need} players…</p>` : '';
 }
-// Every line in these games, each with its case for tonight.
+// Every line in these games with its Shine Score.
+const OUT = /out|doubt|reserve|suspend/i;
 function casesFor(games) {
   const out = [];
-  for (const g of games) for (const x of ratedFor(g)) {
-    const { pl, opp, pr, r } = x;
-    out.push({ pid: pl.id, x, ...X.shineCase({ r, typeId: pr.t, log: D.logs[pl.id], pos: pl.pos, injury: D.inj[g.id]?.[pl.id] || null,
-      implied: X.impliedPoints(g, pl.team), oppAbbr: opp.abbr, family: FAMILY[X.PROP_STAT[pr.t][1]] }) });
+  for (const g of games) {
+    const outIds = new Set(Object.entries(D.inj[g.id] || {}).filter(([, i]) => OUT.test(i.status)).map(([id]) => id));
+    for (const x of ratedFor(g)) {
+      const { pl, opp, pr, r } = x;
+      const sc = X.shineScore({ r, typeId: pr.t, log: D.logs[pl.id], pos: pl.pos, injury: D.inj[g.id]?.[pl.id] || null,
+        implied: X.impliedPoints(g, pl.team), opening: X.opportunity(pl, teamPlayers(pl.team), outIds), oppAbbr: opp.abbr, family: FAMILY[X.PROP_STAT[pr.t][1]] });
+      out.push({ pid: pl.id, team: pl.team, pos: pl.pos, x, ...sc });
+    }
   }
   return out;
 }
-function shineCard(c, i, miss) {
-  const { g, pl, opp, r } = c.x, team = pl.team === g.home.id ? g.home : g.away;
-  return `<article class="shine${miss ? ' miss' : ''}" style="--tc:${safeColor(team.color)}">
-    <div class="tag">${miss ? 'Closest call: does not pass every check' : `Spotlight ${i + 1}`} · ${esc(c.backed)} of ${esc(c.of)} supporting signals</div>
-    <div class="nm"><a href="#g-${esc(g.id)}">${esc(pl.name)}</a></div>
-    <div class="pc">${Math.round(r.pOver * 100)}%<small>chance over</small></div>
-    <div class="sub">${esc(pl.pos)} · ${esc(team.abbr)} vs ${esc(opp.abbr)} · ${esc(kick(g))}</div>
-    <div class="pr">Over ${esc(r.line)} ${esc(r.stat)}</div>
-    ${strip(r, true)}
-    <ul class="checks">${c.checks.map((k, j) => `<li class="${k.ok ? 'ok' : 'no'}${j < 3 ? ' gate' : ''}">${esc(k.text)}</li>`).join('')}</ul></article>`;
+const PART_LABEL = { chance: 'Chance to clear', record: 'Track record', form: 'Form', usage: 'Usage', matchup: 'Matchup vs position', opening: 'Teammates out', script: 'Game script' };
+function ring(score) {
+  const C = 2 * Math.PI * 34, f = Math.max(0, Math.min(100, score)) / 100;
+  return `<svg class="ring" viewBox="0 0 80 80" role="img" aria-label="Shine Score ${score} of 100"><circle cx="40" cy="40" r="34" fill="none" stroke="var(--tint)" stroke-width="8"/><circle cx="40" cy="40" r="34" fill="none" stroke="var(--turf)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(C * f).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 40 40)"/><text x="40" y="47" text-anchor="middle">${score}</text></svg>`;
 }
-const RULE = `<p class="rule">At most two players. Only headline lines count (yards, or 4.5+ catches). A player must pass all three bold checks: at least a 62% chance to clear their DraftKings line, a record of clearing it (7 in 10 games and 3 of the last 5), and a clean injury report. At least two supporting signals must also agree, and one of them must be momentum (form or usage rising): rising form, rising usage, a defence that gives up more than average, a team expected to score 23+.</p>`;
-function spotlightBlock(games, scope) {
+function starCard(c, i) {
+  const { g, pl, opp, r } = c.x, team = pl.team === g.home.id ? g.home : g.away, ink = onColor(team.color);
+  const initials = pl.name.split(' ').map((w) => w[0]).slice(0, 2).join('');
+  return `<article class="star" style="--tc:${safeColor(team.color)};--ti:${ink}">
+    <div class="sband"><span class="face"><b>${esc(initials)}</b><img src="https://a.espncdn.com/i/headshots/nfl/players/full/${esc(pl.id)}.png" alt="" loading="lazy" onerror="this.remove()"></span>
+      <span class="who2"><span class="rk">${i + 1}</span><span class="tier t-${c.tier.toLowerCase()}">${esc(c.tier)}</span><a class="nm" href="#g-${esc(g.id)}">${esc(pl.name)}</a><span class="meta">${esc(pl.pos)} · ${esc(team.abbr)} vs ${esc(opp.abbr)} · ${esc(kick(g))}</span></span>${ring(c.score)}</div>
+    <div class="sbody">
+      <div class="line"><span class="pr">Over ${esc(r.line)} ${esc(r.stat)}</span><span class="pc">${Math.round(r.pOver * 100)}%<small>chance over</small></span></div>
+      ${c.why.length ? `<p class="tonight"><b>Why tonight:</b> ${c.why.map(esc).join('. ')}.</p>` : ''}
+      ${c.injury ? `<p class="tonight warn">On the injury report: ${esc(c.injury)}. Score reduced.</p>` : ''}
+      ${strip(r, true)}
+      <div class="parts">${c.parts.map((p) => `<div class="part" title="${esc(p.text)}"><span>${PART_LABEL[p.k]}</span><span class="pb"><i style="width:${((p.pts / p.max) * 100).toFixed(0)}%"></i></span><span class="pv">${Math.round(p.pts)}<small>/${p.max}</small></span><span class="pt">${esc(p.text)}</span></div>`).join('')}</div>
+    </div></article>`;
+}
+function duoBlock(games, scope) {
   const pending = D.got < D.need || games.some((g) => !D.props[g.id] || D.props[g.id] === 'loading');
-  const { picks, closest } = X.pickSpotlight(casesFor(games), 2);
-  if (picks.length) return `<div class="shines">${picks.map((c, i) => shineCard(c, i)).join('')}</div>${pending ? progress() : ''}`;
-  if (pending) return progress() || '<p class="note">Working through the slate…</p>';
-  if (!closest.length) return `<p class="note">No headline lines to judge ${scope} yet.</p>`;
-  return `<p class="note"><b>No one passes every check ${scope}.</b> ${closest.length > 1 ? 'These are the closest cases' : 'This is the closest case'}; the failed checks are why ${closest.length > 1 ? 'they are not spotlights' : 'it is not a spotlight'}.</p><div class="shines">${closest.map((c, i) => shineCard(c, i, true)).join('')}</div>`;
+  const { duo, stack } = X.pickDuo(casesFor(games));
+  if (!duo.length) return pending ? progress() || '<p class="note">Working through the slate…</p>' : `<p class="note">No headline lines to score ${scope} yet.</p>`;
+  return `<div class="stars">${duo.map(starCard).join('')}</div>
+    ${stack ? '<p class="stack"><b>Stack:</b> same offense, so these two tend to hit together, and miss together.</p>' : ''}
+    ${pending ? progress() : ''}`;
 }
+let BT = null;
+fetch('data/backtest.json').then((r) => (r.ok ? r.json() : null)).then((j) => { BT = j; render(); }).catch(() => {});
+function trackRecord() {
+  if (!BT || !BT.duo?.n) return '';
+  const p = (x) => (x.n ? Math.round((x.hits / x.n) * 100) : 0), weeks = BT.weeks[1] - BT.weeks[0] + 1;
+  const bands = BT.bands.filter((b) => b.n).map((b) => `<div class="band2"><span>${b.lo}${b.hi > 100 ? '+' : `–${b.hi - 1}`}</span><span class="pb"><i style="width:${p(b)}%"></i><em style="left:${p(BT.baseline)}%"></em></span><span class="pv">${p(b)}%<small> of ${b.n}</small></span></div>`).join('');
+  const picks = BT.duo.picks.map((c) => `<tr><td>${esc(c.week)}</td><td>${esc(c.name)}</td><td>O ${esc(c.line)} ${esc(c.stat)}</td><td>${esc(fmt(c.actual))}</td><td>${esc(c.score)}</td><td class="${c.hit ? 'hit' : 'miss'}">${c.hit ? 'Hit' : 'Miss'}</td></tr>`).join('');
+  return `<section class="track"><h3>Track record</h3>
+    <div class="tfig"><div><b>${p(BT.duo)}%</b><span>of duo picks went over (${BT.duo.hits} of ${BT.duo.n}), weeks ${BT.weeks[0]}–${BT.weeks[1]}</span></div>
+    <div><b>${p(BT.baseline)}%</b><span>of all eligible lines went over (${BT.baseline.n} lines)</span></div>
+    <div><b>${BT.weeksBothHit} of ${weeks}</b><span>weeks both picks hit</span></div></div>
+    <p class="note">Hit rate by Shine Score, every eligible line (tick = all lines):</p><div class="bands">${bands}</div>
+    <details><summary>Every past duo pick</summary><div class="scroll"><table><thead><tr><th>Wk</th><th>Player</th><th>Line</th><th>Got</th><th>Score</th><th></th></tr></thead><tbody>${picks}</tbody></table></div></details>
+    <p class="note">${esc(BT.note)} Run <code>npm run backtest</code> to refresh.</p></section>`;
+}
+const HOW = `<details class="all"><summary>How the Shine Score works</summary><p class="rule">Every player with a DraftKings line on yards (or 4.5+ catches) gets a score out of 100, and the top two are your duo. Lines far from a player's form (usually a role change) and players ruled out are left out; a questionable tag costs 15%.</p>
+  <div class="parts how">${X.PARTS.map(([k, m]) => `<div class="part"><span>${PART_LABEL[k]}</span><span class="pv">${m}<small> pts</small></span><span class="pt">${{ chance: "Projection from recent games, adjusted for the matchup, blended with how often they've cleared this exact line.", record: 'How often they have cleared this exact line, recent games counting more.', form: 'Last 4 games against their season average.', usage: 'Targets, carries or pass attempts over the last 3 games against their season rate.', matchup: "How this defense has treated players at this position, compared with each player's own average.", opening: 'Targets or carries left behind by teammates ruled out who had been playing every week.', script: "Points the team is expected to score, from DraftKings' total and spread." }[k]}</span></div>`).join('')}</div>
+  <p class="rule">Tiers: Strong 72+, Solid 60–71, Lean under 60. If the top pick's quarterback or main receiver is close behind, they are paired as a stack.</p></details>`;
 function renderEdge() {
     document.title = 'Spotlight · Gridiron Scout';
-  let html = tabs('edge') + `<h2>Whose night it is</h2>`;
+  let html = tabs('edge') + `<h2>This week's duo</h2><p class="note" style="margin-top:0">The two players with the strongest case to beat their DraftKings line, scored out of 100.</p>`;
   if (!D.players) { view.innerHTML = html + '<div class="empty">Loading player stats…</div>'; return; }
   const anyLines = upcoming().some((g) => Array.isArray(D.props[g.id]) && D.props[g.id].length);
   const done = !(D.got < D.need) && upcoming().every((g) => D.props[g.id] && D.props[g.id] !== 'loading');
-  html += RULE + (done && !anyLines ? `<div class="empty">DraftKings hasn't posted player props for the upcoming games yet. They usually appear a few days before kickoff.</div>` : spotlightBlock(upcoming(), 'on this slate'));
+  html += (done && !anyLines ? `<div class="empty">DraftKings hasn't posted player props for the upcoming games yet. They usually appear a few days before kickoff.</div>` : duoBlock(upcoming(), 'on this slate')) + trackRecord() + HOW;
   html += `<details class="all"${S.allOpen ? ' open' : ''}><summary>Every line, ranked</summary>
     <div class="ctl">${sideCtl()}<div class="seg">${['ALL', ...X.POSITIONS].map((p) => `<button data-epos="${p}" class="${S.epos === p ? 'on' : ''}">${p === 'ALL' ? 'All' : p}</button>`).join('')}</div></div>`;
   const all = upcoming().flatMap(ratedFor).filter((x) => S.epos === 'ALL' || x.pl.pos === S.epos).sort((a, b) => b.prob - a.prob);
@@ -370,9 +432,9 @@ function gameProps(g) {
   else if (!P.length) body = "<p class=\"note\">DraftKings hasn't posted player props for this game yet. They usually appear a few days before kickoff.</p>";
   else {
     const rows = ratedFor(g);
-    body = RULE + spotlightBlock([g], 'in this game') + `<details class="all"${S.allOpen ? ' open' : ''}><summary>All ${rows.length} prop lines in this game</summary><div class="ctl">${sideCtl()}</div>${rows.length ? KEY + `<div class="edges">${rows.map(edgeRow).join('')}</div>` : ''}</details>`;
+    body = duoBlock([g], 'in this game') + `<details class="all"${S.allOpen ? ' open' : ''}><summary>All ${rows.length} prop lines in this game</summary><div class="ctl">${sideCtl()}</div>${rows.length ? KEY + `<div class="edges">${rows.map(edgeRow).join('')}</div>` : ''}</details>`;
   }
-  return `<h2>Spotlight for this game</h2>${body}`;
+  return `<h2>Duo for this game</h2>${body}`;
 }
 let soonT = null;
 const soon = () => { clearTimeout(soonT); soonT = setTimeout(render, 250); };

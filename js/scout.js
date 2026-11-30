@@ -115,7 +115,7 @@ export function parseLog(d) {
   for (const cat of reg?.categories || []) for (const ev of cat.events || []) {
     const meta = d.events?.[ev.eventId] || {}, s = {};
     names.forEach((n, i) => { s[n] = num(ev.stats?.[i]); });
-    rows.push({ id: ev.eventId, week: meta.week, opp: `${meta.atVs || ''} ${meta.opponent?.abbreviation || meta.opponent || ''}`.trim(), result: meta.gameResult ? `${meta.gameResult} ${meta.score || ''}`.trim() : '', s });
+    rows.push({ id: ev.eventId, week: meta.week, oppId: meta.opponent?.id || null, opp: `${meta.atVs || ''} ${meta.opponent?.abbreviation || meta.opponent || ''}`.trim(), result: meta.gameResult ? `${meta.gameResult} ${meta.score || ''}`.trim() : '', s });
   }
   return rows.sort((a, b) => (b.week || 0) - (a.week || 0));
 }
@@ -257,13 +257,14 @@ export function oppFactor(opp, lg, typeId) {
  * Rate one prop line against a player's form.
  * log: parseLog() rows, newest first. Returns null when there are fewer than 3 games to go on.
  */
-export function rateProp({ log, typeId, line, opp, lg }) {
+export function rateProp({ log, typeId, line, opp, lg, matchup }) {
   const def = PROP_TYPES[typeId];
   if (!def || line == null) return null;
   const vals = seriesFor((log || []).map((r) => r.s), def.stats);
   const form = projectStat(vals, def.cv);
   if (!form) return null;
-  const m = oppFactor(opp, lg, typeId), proj = form.mean * m.f;
+  // matchup (from defence-vs-position) wins over the team-wide defence numbers when it is given.
+  const m = matchup ? { f: Math.min(1.15, Math.max(0.85, 1 + 0.5 * (matchup.raw - 1))), raw: matchup.raw } : oppFactor(opp, lg, typeId), proj = form.mean * m.f;
   // Small whole-number markets (1.5 TDs, 3.5 catches) are lumpy, so count them out exactly.
   const discrete = def.dist === 'p' || (def.count && line < 7);
   const pModel = discrete ? 1 - poissonCdf(Math.floor(line), Math.max(proj, 0.01)) : 1 - normCdf((line - proj) / form.sd);
@@ -293,7 +294,7 @@ export async function pool(items, limit, fn) {
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
 }
 
-// ---------- spotlight: the one or two players whose night it is ----------
+// ---------- spotlight: the duo whose night it is ----------
 // Points a team is expected to score, from the game total and spread.
 export function impliedPoints(g, teamId) {
   const { total, spreadHome } = g?.lines || {};
@@ -301,51 +302,103 @@ export function impliedPoints(g, teamId) {
   return teamId === g.home.id ? (total - spreadHome) / 2 : (total + spreadHome) / 2;
 }
 const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
-const USAGE = {
-  QB: ['Pass attempts', (s) => s.passingAttempts || 0],
-  RB: ['Carries + targets', (s) => (s.rushingAttempts || 0) + (s.receivingTargets || 0)],
-  WR: ['Targets', (s) => s.receivingTargets || 0],
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
+export const USAGE = {
+  QB: ['pass attempts', (s) => s.passingAttempts || 0],
+  RB: ['carries + targets', (s) => (s.rushingAttempts || 0) + (s.receivingTargets || 0)],
+  WR: ['targets', (s) => s.receivingTargets || 0],
 };
 USAGE.TE = USAGE.WR;
 
 /**
- * Build the case that a player clears a line tonight. Every check is independent evidence:
- * the three gates (chance, track record, health) must all pass, and at least two of the four
- * supporting signals (trend, usage, matchup, game script) must agree before a player is spotlighted.
- * r: rateProp() result. log: parseLog() rows. injury: {status} or null. implied: team points or null.
+ * Defence against each position, learned from game logs: for every game a player had against a team,
+ * how their yards compared with their own average. Averaged per (defence, position) and pulled toward
+ * "normal" (1.0) until there are enough games to trust. Only games before `beforeWeek` are used.
+ * entries: [{pos, log}]. Returns {[oppId]: {[pos]: {raw, n}}}.
  */
-export function shineCase({ r, typeId, log, pos, injury, implied, oppAbbr = 'Opponent', family = 'this stat' }) {
-  const [uLabel, use] = USAGE[pos] || USAGE.WR, u = (log || []).map((x) => use(x.s));
-  const u3 = avg(u.slice(0, 3)), uAll = avg(u), f1 = (v) => (Math.round(v * 10) / 10).toString();
-  const dv = r.oppRaw - 1;
-  const gates = [
-    { k: 'chance', ok: r.pOver >= 0.62, text: `${Math.round(r.pOver * 100)}% chance to clear ${r.line}, projecting ${f1(r.proj)}` },
-    { k: 'history', ok: r.n >= 5 && r.hits / r.n >= 0.7 && r.hits5 >= 3, text: `Cleared ${r.line} in ${r.hits} of ${r.n} games, ${r.hits5} of the last ${r.n5}` },
-    { k: 'health', ok: !injury, text: injury ? `On the injury report: ${injury.status}` : 'Not on the injury report' },
-  ];
-  const support = [
-    { k: 'trend', ok: r.recent >= r.season, text: `Last 4 games average ${f1(r.recent)}, season ${f1(r.season)}` },
-    { k: 'usage', ok: uAll > 0 && u3 >= uAll, text: `${uLabel}: ${f1(u3)} a game over the last 3, season ${f1(uAll)}` },
-    { k: 'matchup', ok: dv >= 0.03, text: Math.abs(dv) < 0.03 ? `${oppAbbr} is about average against ${family}` : `${oppAbbr} allows ${Math.round(Math.abs(dv) * 100)}% ${dv > 0 ? 'more' : 'fewer'} ${family} than average` },
-  ];
-  if (implied != null) support.push({ k: 'script', ok: implied >= 23, text: `Team expected to score ${f1(implied)} points` });
-  const backed = support.filter((c) => c.ok).length;
-  // A big night means yards, or a real target load: not clearing 2.5 catches.
-  const headline = YARDS.has(Number(typeId)) || (Number(typeId) === 14 && r.line >= 4.5);
-  const clean = !r.suspect && !r.fringe && headline;
-  // Momentum: their form or their usage has to be rising into this game.
-  const momentum = support[0].ok || support[1].ok;
-  const qualifies = clean && gates.every((c) => c.ok) && backed >= 2 && momentum;
-  // Ranked by the chance itself, plus a little for each extra signal that agrees.
-  const score = r.pOver + 0.03 * backed + (clean ? 0 : -1) + gates.filter((c) => c.ok).length * 0.02;
-  return { qualifies, clean, score, checks: [...gates, ...support], backed, of: support.length };
+export function buildDvp(entries, beforeWeek = Infinity) {
+  const acc = {};
+  for (const { pos, log } of entries) {
+    const rows = (log || []).filter((r) => (r.week ?? 0) < beforeWeek && r.oppId);
+    const ys = rows.map((r) => logYards(pos, r.s)), mean = avg(ys);
+    if (rows.length < 3 || mean < (pos === 'QB' ? 120 : 25)) continue;
+    rows.forEach((r, i) => {
+      const a = ((acc[r.oppId] ||= {})[pos] ||= { sum: 0, n: 0 });
+      a.sum += Math.min(3, ys[i] / mean); a.n++;
+    });
+  }
+  const K = 8, out = {};
+  for (const [opp, byPos] of Object.entries(acc)) {
+    out[opp] = {};
+    for (const [pos, a] of Object.entries(byPos)) out[opp][pos] = { raw: (a.sum + K) / (a.n + K), n: a.n };
+  }
+  return out;
 }
 
-// From every rated line, pick at most `max` different players: their single strongest line each.
-export function pickSpotlight(cases, max = 2) {
+/**
+ * Volume opened up by teammates who are out: their per-game targets (and carries, for backs),
+ * shared out in proportion to how much of the remaining volume this player already gets.
+ * Only absences that the game log can't know about yet count: a teammate who played (nearly) every game so far.
+ */
+export function opportunity(pl, teammates, outIds) {
+  const games = Math.max(1, ...teammates.map((p) => p.gp));
+  const out = teammates.filter((p) => p.id !== pl.id && outIds.has(p.id) && p.gp >= games - 1 && involved(p));
+  if (!out.length) return { vol: 0, names: [] };
+  const vol = (p) => (pl.pos === 'RB' ? p.ru[0] + p.re[1] : pl.pos === 'QB' ? 0 : p.re[1]) / Math.max(1, p.gp);
+  const vacated = out.reduce((a, p) => a + vol(p), 0);
+  const left = teammates.filter((p) => !outIds.has(p.id) && (pl.pos === 'RB' ? p.pos === 'RB' : p.pos !== 'QB'));
+  const share = vol(pl) / Math.max(0.1, left.reduce((a, p) => a + vol(p), 0));
+  return { vol: vacated * share, names: out.map((p) => p.short) };
+}
+
+// Shine Score parts: [key, max points].
+export const PARTS = [['chance', 35], ['record', 15], ['form', 10], ['usage', 10], ['matchup', 10], ['opening', 10], ['script', 10]];
+/**
+ * Score one line 0–100 for "tonight is their night". Every part is evidence of its own; the score
+ * is their weighted sum. Lines that can't be a big night (small or role-change lines) are not eligible.
+ * c: { r, typeId, log, pos, injury, implied, opp: {vol, names}, oppAbbr, family }
+ */
+export function shineScore({ r, typeId, log, pos, injury = null, implied = null, opening = { vol: 0, names: [] }, oppAbbr = 'Opponent', family = 'this stat' }) {
+  const [uLabel, use] = USAGE[pos] || USAGE.WR, u = (log || []).map((x) => use(x.s));
+  const u3 = avg(u.slice(0, 3)), uAll = avg(u), f1 = (v) => (Math.round(v * 10) / 10).toString();
+  const formRatio = r.season > 0 ? r.recent / r.season : 1, useRatio = uAll > 0 ? u3 / uAll : 1, dv = r.oppRaw - 1;
+  const parts = [
+    { k: 'chance', v: clamp01((r.pOver - 0.5) / 0.3), text: `${Math.round(r.pOver * 100)}% chance to clear ${r.line}, projecting ${f1(r.proj)}` },
+    { k: 'record', v: clamp01((r.hitRate - 0.4) / 0.45), text: `Cleared it in ${r.hits} of ${r.n} games, ${r.hits5} of the last ${r.n5}` },
+    { k: 'form', v: clamp01((formRatio - 0.85) / 0.4), text: `Last 4 games ${f1(r.recent)} a game, season ${f1(r.season)}` },
+    { k: 'usage', v: clamp01((useRatio - 0.85) / 0.4), text: `${uLabel[0].toUpperCase() + uLabel.slice(1)}: ${f1(u3)} a game over the last 3, season ${f1(uAll)}` },
+    { k: 'matchup', v: clamp01((r.oppRaw - 0.85) / 0.35), text: Math.abs(dv) < 0.03 ? `${oppAbbr} is about average against ${family}` : `${oppAbbr} gives up ${Math.round(Math.abs(dv) * 100)}% ${dv > 0 ? 'more' : 'less'} than usual to ${pos}s` },
+    { k: 'opening', v: clamp01(opening.vol / 3), text: opening.names.length ? `${opening.names.join(', ')} out: about ${f1(opening.vol)} more ${pos === 'RB' ? 'touches' : 'targets'} a game heading their way` : 'No teammate absences opening up volume' },
+    { k: 'script', v: implied == null ? 0.5 : clamp01((implied - 18) / 10), text: implied == null ? 'Game total not posted' : `Team expected to score ${f1(implied)} points` },
+  ];
+  const max = Object.fromEntries(PARTS);
+  parts.forEach((p) => { p.max = max[p.k]; p.pts = p.v * p.max; });
+  let score = parts.reduce((a, p) => a + p.pts, 0);
+  const status = String(injury?.status || '').toLowerCase();
+  const out = /out|doubt|reserve|suspend/.test(status);
+  if (injury && !out) score *= 0.85;
+  const headline = YARDS.has(Number(typeId)) || (Number(typeId) === 14 && r.line >= 4.5);
+  const eligible = headline && !r.suspect && !r.fringe && !out && r.n >= 4;
+  score = Math.round(score);
+  const tier = score >= 72 ? 'Strong' : score >= 60 ? 'Solid' : 'Lean';
+  // The one-line reason: the two parts doing the most work beyond the chance itself.
+  const why = parts.filter((p) => p.k !== 'chance' && p.v > 0.5).sort((a, b) => b.pts / b.max - a.pts / a.max).slice(0, 2).map((p) => p.text);
+  return { score, tier, eligible, parts, why, injury: injury && !out ? injury.status : null };
+}
+
+/**
+ * Always name two players: the best line per player, highest Shine Score first. If the top pick is a
+ * quarterback or a pass catcher and a same-team passing partner scores within 5 of the next best,
+ * the partner is taken instead and the pair is marked as a stack (they tend to hit together).
+ * cases: [{pid, team, pos, score, eligible, ...}]
+ */
+export function pickDuo(cases) {
   const best = new Map();
-  for (const c of cases) if (!best.has(c.pid) || best.get(c.pid).score < c.score) best.set(c.pid, c);
+  for (const c of cases) if (c.eligible && (!best.has(c.pid) || best.get(c.pid).score < c.score)) best.set(c.pid, c);
   const all = [...best.values()].sort((a, b) => b.score - a.score);
-  const picks = all.filter((c) => c.qualifies).slice(0, max);
-  return { picks, closest: picks.length ? [] : all.filter((c) => c.clean).slice(0, max) };
+  if (all.length < 2) return { duo: all, stack: false };
+  const [a, b] = all;
+  const pass = (p) => p === 'QB' || p === 'WR' || p === 'TE';
+  const partner = pass(a.pos) && all.find((c) => c !== a && c.team === a.team && pass(c.pos) && (c.pos === 'QB') !== (a.pos === 'QB') && c.score >= b.score - 5);
+  return partner ? { duo: [a, partner], stack: true } : { duo: [a, b], stack: false };
 }
