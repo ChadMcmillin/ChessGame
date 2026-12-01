@@ -54,7 +54,7 @@ console.log(`${Object.keys(logs).length} game logs`);
 const entries = Object.entries(logs).map(([pid, log]) => ({ pos: byId[pid]?.pos, log })).filter((e) => e.pos);
 
 const FAMILY = { passYds: 'passing yards', cmp: 'completions', att: 'pass attempts', passTd: 'passing TDs', rushYds: 'rushing yards', car: 'carries', rec: 'catches', 'rushYds|passYds': 'rushing + passing yards' };
-const cases = [], dvpByWeek = {};
+const cases = [], dvpByWeek = {}, boCases = [];
 for (const g of games) {
   const dvp = (dvpByWeek[g.week] ||= X.buildDvp(entries, g.week));
   for (const pr of g.props) {
@@ -72,6 +72,8 @@ for (const g of games) {
     if (actual == null) continue;
     const [, use] = X.USAGE[pl.pos] || X.USAGE.WR, u = before.map((x) => use(x.s)), uA = u.reduce((x, y) => x + y, 0) / (u.length || 1), u3 = u.slice(0, 3).reduce((x, y) => x + y, 0) / Math.min(3, u.length || 1);
     const feat = { t: pr.t, open: pr.open, implied: X.impliedPoints(g, pl.team), formRatio: r.season ? r.recent / r.season : 1, useRatio: uA ? u3 / uA : 1, oppRaw: r.oppRaw, pModel: r.pModel, hitRate: r.hitRate, lineVsSeason: r.season ? pr.line / r.season : 1, lineVsForm: r.form ? pr.line / r.form : 1, suspect: r.suspect, fringe: r.fringe, n: r.n, home: pl.team === g.home.id, spreadFor: g.lines?.spreadHome == null ? null : (pl.team === g.home.id ? g.lines.spreadHome : -g.lines.spreadHome) };
+    const bo = X.breakout({ log: before, typeId: pr.t, line: pr.line });
+    if (bo) boCases.push({ pid: pl.id, b: bo, week: g.week, game: `${g.away.abbr} @ ${g.home.abbr}`, name: pl.name, pos: pl.pos, stat: bo.stat, line: pr.line, recent: bo.recent, actual, big: actual >= X.BIG * bo.recent, overLine: actual > pr.line });
     cases.push({ feat, week: g.week, gid: g.id, game: `${g.away.abbr} @ ${g.home.abbr}`, pid: pl.id, name: pl.name, pos: pl.pos, team: pl.team, stat: r.stat, line: pr.line, actual, hit: actual > pr.line, score: sc.score, tier: sc.tier, eligible: sc.eligible, pOver: r.pOver });
   }
 }
@@ -94,6 +96,17 @@ const out = {
   weeksBothHit: (() => { let n = 0; for (let w = from; w <= to; w++) { const d = duos.filter((c) => c.week === w); if (d.length === 2 && d.every((c) => c.hit)) n++; } return n; })(),
 };
 if (process.env.DUMP) fs.writeFileSync(process.env.DUMP, JSON.stringify(cases));
+// Breakout: each week's top two by big-game chance, and how every meaningful line fared by ratio.
+const boPicks = [];
+for (let w = from; w <= to; w++) boPicks.push(...X.pickBreakouts(boCases.filter((c) => c.week === w)));
+const boAll = boCases.filter((c) => c.b.meaningful);
+const cnt = (l, k) => ({ n: l.length, hits: l.filter((c) => c[k]).length });
+out.breakout = {
+  big: X.BIG, base: cnt(boAll, 'big'), picks: cnt(boPicks, 'big'), picksOverLine: cnt(boPicks, 'overLine'),
+  bands: [[0, 1], [1, 1.15], [1.15, 1.3], [1.3, 1.5], [1.5, 99]].map(([lo, hi]) => ({ lo, hi, ...cnt(boAll.filter((c) => c.b.ratio >= lo && c.b.ratio < hi), 'big') })),
+  list: boPicks.map(({ week, game, name, pos, stat, line, recent, actual, big, overLine, b }) => ({ week, game, name, pos, stat, line, recent: Math.round(recent * 10) / 10, actual, big, overLine, p: Math.round(b.p * 100) })),
+};
+console.log(`breakout picks: big game ${out.breakout.picks.hits}/${out.breakout.picks.n}, over the line ${out.breakout.picksOverLine.hits}/${out.breakout.picksOverLine.n}; all meaningful lines big ${out.breakout.base.hits}/${out.breakout.base.n}`);
 fs.mkdirSync(new URL('../data/', import.meta.url), { recursive: true });
 fs.writeFileSync(new URL('../data/backtest.json', import.meta.url), JSON.stringify(out, null, 1));
 const pct = (x) => (x.n ? `${x.hits}/${x.n} = ${Math.round((x.hits / x.n) * 100)}%` : '–');

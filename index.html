@@ -154,6 +154,16 @@ th{font-weight:600;color:var(--mut)}
 .part small{font-weight:400;color:var(--mut)}
 .part .pt{grid-column:1/-1;color:var(--mut);font-size:12.5px;margin-top:-3px}
 .parts.how .part{grid-template-columns:minmax(0,1fr) auto}
+.strip.bo{height:54px;margin-top:16px}
+.strip.bo .d{background:var(--tc);opacity:.9}
+.strip.bo .avg{position:absolute;top:14px;bottom:0;width:2px;margin-left:-1px;background:var(--mut)}
+.strip.bo .lt.up{top:auto;bottom:-18px}
+.strip.bo .ln{background:var(--ink);top:0}
+.strip.bo .tg{position:absolute;bottom:-6px;width:11px;height:11px;margin-left:-5.5px;background:var(--amber);transform:rotate(45deg)}
+.bokey{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mut);margin-top:22px}
+.bokey i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--tc);margin-right:5px}
+.bokey i.a{width:2px;height:11px;border-radius:0;background:var(--mut)}.bokey i.l{width:2px;height:11px;border-radius:0;background:var(--ink)}.bokey i.t{border-radius:0;background:var(--amber);transform:rotate(45deg)}
+.ring text{font-size:24px}
 .stack{font-size:14px;margin:4px 0 0;padding:8px 12px;border-left:4px solid var(--turf);background:var(--panel)}
 .track{margin-top:26px;border-top:1px solid var(--line);padding-top:4px}
 .track h3{font:700 24px 'Barlow Condensed',Inter,sans-serif;margin:16px 0 8px}
@@ -166,7 +176,7 @@ th{font-weight:600;color:var(--mut)}
 .band2 em{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);margin-left:-1px}
 td.hit{color:var(--turf);font-weight:700}td.miss{color:var(--red);font-weight:700}
 .track details summary{cursor:pointer;font-weight:600;padding:10px 0;min-height:44px}
-@media(max-width:600px){.sband{grid-template-columns:auto minmax(0,1fr);}.sband .ring{grid-column:1/-1;justify-self:end;margin-top:-56px;width:64px;height:64px}.face{width:64px;height:64px}.part{grid-template-columns:8em minmax(0,1fr) 3.2em}}
+@media(max-width:600px){.sband{gap:10px;padding:14px 12px}.sband .ring{width:58px;height:58px}.face{width:52px;height:52px}.face b{font-size:22px}.part{grid-template-columns:8em minmax(0,1fr) 3.2em}}
 .rule{font-size:13px;color:var(--mut);max-width:80ch;margin:0 0 10px}
 details.all{margin-top:22px;border-top:1px solid var(--line)}
 details.all>summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
@@ -350,69 +360,82 @@ function progress() {
   const pending = D.got < D.need;
   return pending ? `<p class="note">Checking game logs: ${D.got} of ${D.need} players…</p>` : '';
 }
-// Every line in these games with its Shine Score.
+// Every meaningful line in these games with its breakout read.
 const OUT = /out|doubt|reserve|suspend/i;
 function casesFor(games) {
   const out = [];
   for (const g of games) {
+    const props = D.props[g.id];
+    if (!Array.isArray(props)) continue;
     const outIds = new Set(Object.entries(D.inj[g.id] || {}).filter(([, i]) => OUT.test(i.status)).map(([id]) => id));
-    for (const x of ratedFor(g)) {
-      const { pl, opp, pr, r } = x;
-      const sc = X.shineScore({ r, typeId: pr.t, log: D.logs[pl.id], pos: pl.pos, injury: D.inj[g.id]?.[pl.id] || null,
-        implied: X.impliedPoints(g, pl.team), opening: X.opportunity(pl, teamPlayers(pl.team), outIds), oppAbbr: opp.abbr, family: FAMILY[X.PROP_STAT[pr.t][1]] });
-      out.push({ pid: pl.id, team: pl.team, pos: pl.pos, x, ...sc });
+    for (const pr of props) {
+      const pl = D.byId[pr.pid], log = D.logs[pr.pid];
+      if (!pl || !Array.isArray(log) || outIds.has(pl.id)) continue;
+      const b = X.breakout({ log, typeId: pr.t, line: pr.line });
+      if (!b) continue;
+      const opp = pl.team === g.home.id ? g.away : g.home;
+      out.push({ pid: pl.id, g, pl, opp, pr, b, opening: X.opportunity(pl, teamPlayers(pl.team), outIds), inj: D.inj[g.id]?.[pl.id] || null });
     }
   }
   return out;
 }
-const PART_LABEL = { chance: 'Chance to clear', record: 'Track record', form: 'Form', usage: 'Usage', matchup: 'Matchup vs position', opening: 'Teammates out', script: 'Game script' };
-function ring(score) {
-  const C = 2 * Math.PI * 34, f = Math.max(0, Math.min(100, score)) / 100;
-  return `<svg class="ring" viewBox="0 0 80 80" role="img" aria-label="Shine Score ${score} of 100"><circle cx="40" cy="40" r="34" fill="none" stroke="var(--tint)" stroke-width="8"/><circle cx="40" cy="40" r="34" fill="none" stroke="var(--turf)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(C * f).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 40 40)"/><text x="40" y="47" text-anchor="middle">${score}</text></svg>`;
+function ring(p) {
+  const C = 2 * Math.PI * 34, pc = Math.round(p * 100);
+  return `<svg class="ring" viewBox="0 0 80 80" role="img" aria-label="${pc}% chance of a big game"><circle cx="40" cy="40" r="34" fill="none" stroke="var(--tint)" stroke-width="8"/><circle cx="40" cy="40" r="34" fill="none" stroke="var(--turf)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(C * p).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 40 40)"/><text x="40" y="47" text-anchor="middle">${pc}%</text></svg>`;
 }
-function starCard(c, i) {
-  const { g, pl, opp, r } = c.x, team = pl.team === g.home.id ? g.home : g.away, ink = onColor(team.color);
+// Last four games, the DraftKings line and the big-game mark on one scale.
+function boStrip(b) {
+  const hi = Math.max(b.line, b.target, ...b.last4) * 1.08 || 1, x = (v) => (2 + (96 * v) / hi).toFixed(1);
+  const dots = b.last4.map((v, i) => `<i class="d" style="left:${x(v)}%;bottom:${6 + (i % 2) * 10}px" title="${esc(fmt(v, 0))}"></i>`).join('');
+  return `<div class="strip bo" aria-hidden="true">${dots}<span class="avg" style="left:${x(b.recent)}%"></span><span class="lt" style="left:${Math.min(94, Math.max(6, +x(b.recent)))}%">last 4: ${esc(fmt(b.recent, b.recent < 10 ? 1 : 0))}</span><span class="ln" style="left:${x(b.line)}%"></span><span class="lt up" style="left:${Math.min(94, Math.max(6, +x(b.line)))}%">DK ${esc(b.line)}</span><span class="tg" style="left:${x(b.target)}%"></span></div>`;
+}
+function breakoutCard(c, i) {
+  const { g, pl, opp, b } = c, team = pl.team === g.home.id ? g.home : g.away, ink = onColor(team.color);
   const initials = pl.name.split(' ').map((w) => w[0]).slice(0, 2).join('');
+  const up = Math.round((b.ratio - 1) * 100), unit = b.stat.toLowerCase();
+  const why = [
+    b.roleChange ? `DraftKings expects ${esc(b.line)} ${esc(unit)}, ${b.ratio >= 3 ? "several times" : b.ratio >= 1.9 && b.ratio < 2.1 ? "about twice" : `${up}% more than`} the ${esc(fmt(b.recent, 1))} a game of their last 4. A jump like that usually means a bigger role: a promotion, or a teammate out.`
+      : `DraftKings expects ${esc(b.line)} ${esc(unit)}, ${up}% above the ${esc(fmt(b.recent, 1))} a game of their last 4 (season ${esc(fmt(b.season, 1))}).`,
+    c.opening.vol >= 0.5 ? `${esc(c.opening.names.join(', '))} ruled out, leaving about ${esc(fmt(c.opening.vol, 1))} ${pl.pos === 'RB' ? 'touches' : 'targets'} a game to share.` : '',
+  ].filter(Boolean).join(' ');
   return `<article class="star" style="--tc:${safeColor(team.color)};--ti:${ink}">
     <div class="sband"><span class="face"><b>${esc(initials)}</b><img src="https://a.espncdn.com/i/headshots/nfl/players/full/${esc(pl.id)}.png" alt="" loading="lazy" onerror="this.remove()"></span>
-      <span class="who2"><span class="rk">${i + 1}</span><span class="tier t-${c.tier.toLowerCase()}">${esc(c.tier)}</span><a class="nm" href="#g-${esc(g.id)}">${esc(pl.name)}</a><span class="meta">${esc(pl.pos)} · ${esc(team.abbr)} vs ${esc(opp.abbr)} · ${esc(kick(g))}</span></span>${ring(c.score)}</div>
+      <span class="who2"><span class="rk">${i + 1}</span>${b.roleChange ? '<span class="tier">Bigger role</span>' : ''}<a class="nm" href="#g-${esc(g.id)}">${esc(pl.name)}</a><span class="meta">${esc(pl.pos)} · ${esc(team.abbr)} vs ${esc(opp.abbr)} · ${esc(kick(g))}</span></span>${ring(b.p)}</div>
     <div class="sbody">
-      <div class="line"><span class="pr">Over ${esc(r.line)} ${esc(r.stat)}</span><span class="pc">${Math.round(r.pOver * 100)}%<small>chance over</small></span></div>
-      ${c.why.length ? `<p class="tonight"><b>Why tonight:</b> ${c.why.map(esc).join('. ')}.</p>` : ''}
-      ${c.injury ? `<p class="tonight warn">On the injury report: ${esc(c.injury)}. Score reduced.</p>` : ''}
-      ${strip(r, true)}
-      <div class="parts">${c.parts.map((p) => `<div class="part" title="${esc(p.text)}"><span>${PART_LABEL[p.k]}</span><span class="pb"><i style="width:${((p.pts / p.max) * 100).toFixed(0)}%"></i></span><span class="pv">${Math.round(p.pts)}<small>/${p.max}</small></span><span class="pt">${esc(p.text)}</span></div>`).join('')}</div>
+      <div class="line"><span class="pr">${esc(Math.max(1, Math.ceil(b.target - 1e-9)))}+ ${esc(b.stat)}</span><span class="pc"><small>big game = 1.4× last 4</small></span></div>
+      <p class="tonight"><b>Why:</b> ${why}</p>
+      ${c.inj ? `<p class="tonight warn">On the injury report: ${esc(c.inj.status)}.</p>` : ''}
+      ${boStrip(b)}
+      <div class="bokey"><span><i></i>last 4 games</span><span><i class="a"></i>their average</span><span><i class="l"></i>DraftKings line</span><span><i class="t"></i>big game</span></div>
     </div></article>`;
 }
 function duoBlock(games, scope) {
   const pending = D.got < D.need || games.some((g) => !D.props[g.id] || D.props[g.id] === 'loading');
-  const { duo, stack } = X.pickDuo(casesFor(games));
-  if (!duo.length) return pending ? progress() || '<p class="note">Working through the slate…</p>' : `<p class="note">No headline lines to score ${scope} yet.</p>`;
-  return `<div class="stars">${duo.map(starCard).join('')}</div>
-    ${stack ? '<p class="stack"><b>Stack:</b> same offense, so these two tend to hit together, and miss together.</p>' : ''}
-    ${pending ? progress() : ''}`;
+  const duo = X.pickBreakouts(casesFor(games));
+  if (!duo.length) return pending ? progress() || '<p class="note">Working through the slate…</p>' : `<p class="note">No lines to read ${scope} yet.</p>`;
+  return `<div class="stars">${duo.map(breakoutCard).join('')}</div>${pending ? progress() : ''}`;
 }
 let BT = null;
 fetch('data/backtest.json').then((r) => (r.ok ? r.json() : null)).then((j) => { BT = j; render(); }).catch(() => {});
 function trackRecord() {
-  if (!BT || !BT.duo?.n) return '';
+  const B = BT?.breakout;
+  if (!B?.picks?.n) return '';
   const p = (x) => (x.n ? Math.round((x.hits / x.n) * 100) : 0), weeks = BT.weeks[1] - BT.weeks[0] + 1;
-  const bands = BT.bands.filter((b) => b.n).map((b) => `<div class="band2"><span>${b.lo}${b.hi > 100 ? '+' : `–${b.hi - 1}`}</span><span class="pb"><i style="width:${p(b)}%"></i><em style="left:${p(BT.baseline)}%"></em></span><span class="pv">${p(b)}%<small> of ${b.n}</small></span></div>`).join('');
-  const picks = BT.duo.picks.map((c) => `<tr><td>${esc(c.week)}</td><td>${esc(c.name)}</td><td>O ${esc(c.line)} ${esc(c.stat)}</td><td>${esc(fmt(c.actual))}</td><td>${esc(c.score)}</td><td class="${c.hit ? 'hit' : 'miss'}">${c.hit ? 'Hit' : 'Miss'}</td></tr>`).join('');
+  const bands = B.bands.filter((b) => b.n).map((b) => `<div class="band2"><span>${b.hi > 50 ? `${b.lo}×+` : b.lo === 0 ? 'below 1×' : `${b.lo}–${b.hi}×`}</span><span class="pb"><i style="width:${p(b)}%"></i><em style="left:${p(B.base)}%"></em></span><span class="pv">${p(b)}%<small> of ${b.n}</small></span></div>`).join('');
+  const rows = B.list.map((c) => `<tr><td>${esc(c.week)}</td><td>${esc(c.name)}</td><td>${esc(c.stat)}</td><td>${esc(c.recent)}</td><td>${esc(c.line)}</td><td>${esc(fmt(c.actual))}</td><td class="${c.big ? 'hit' : 'miss'}">${c.big ? 'Big game' : 'No'}</td></tr>`).join('');
   return `<section class="track"><h3>Track record</h3>
-    <div class="tfig"><div><b>${p(BT.duo)}%</b><span>of duo picks went over (${BT.duo.hits} of ${BT.duo.n}), weeks ${BT.weeks[0]}–${BT.weeks[1]}</span></div>
-    <div><b>${p(BT.baseline)}%</b><span>of all eligible lines went over (${BT.baseline.n} lines)</span></div>
-    <div><b>${BT.weeksBothHit} of ${weeks}</b><span>weeks both picks hit</span></div></div>
-    <p class="note">Hit rate by Shine Score, every eligible line (tick = all lines):</p><div class="bands">${bands}</div>
-    <details><summary>Every past duo pick</summary><div class="scroll"><table><thead><tr><th>Wk</th><th>Player</th><th>Line</th><th>Got</th><th>Score</th><th></th></tr></thead><tbody>${picks}</tbody></table></div></details>
-    <p class="note">${esc(BT.note)} Run <code>npm run backtest</code> to refresh.</p></section>`;
+    <div class="tfig"><div><b>${B.picks.hits} of ${B.picks.n}</b><span>weekly breakout picks had a big game, weeks ${BT.weeks[0]}–${BT.weeks[1]} (${weeks} weeks)</span></div>
+    <div><b>${p(B.base)}%</b><span>of all ${B.base.n} lines had one</span></div>
+    <div><b>${B.picksOverLine.hits} of ${B.picksOverLine.n}</b><span>of those picks also beat DraftKings' line</span></div></div>
+    <p class="note">How often a big game came, by how far DraftKings' line sat above the player's last-4 average (tick = all lines):</p><div class="bands">${bands}</div>
+    <details><summary>Every past pick</summary><div class="scroll"><table><thead><tr><th>Wk</th><th>Player</th><th>Stat</th><th>Last 4</th><th>Line</th><th>Got</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></details>
+    <p class="note">Tested with only what was known before each game. Run <code>npm run backtest</code> to refresh.</p></section>`;
 }
-const HOW = `<details class="all"><summary>How the Shine Score works</summary><p class="rule">Every player with a DraftKings line on yards (or 4.5+ catches) gets a score out of 100, and the top two are your duo. Lines far from a player's form (usually a role change) and players ruled out are left out; a questionable tag costs 15%.</p>
-  <div class="parts how">${X.PARTS.map(([k, m]) => `<div class="part"><span>${PART_LABEL[k]}</span><span class="pv">${m}<small> pts</small></span><span class="pt">${{ chance: "Projection from recent games, adjusted for the matchup, blended with how often they've cleared this exact line.", record: 'How often they have cleared this exact line, recent games counting more.', form: 'Last 4 games against their season average.', usage: 'Targets, carries or pass attempts over the last 3 games against their season rate.', matchup: "How this defense has treated players at this position, compared with each player's own average.", opening: 'Targets or carries left behind by teammates ruled out who had been playing every week.', script: "Points the team is expected to score, from DraftKings' total and spread." }[k]}</span></div>`).join('')}</div>
-  <p class="rule">Tiers: Strong 72+, Solid 60–71, Lean under 60. If the top pick's quarterback or main receiver is close behind, they are paired as a stack.</p></details>`;
+const HOW = `<details class="all"><summary>How the breakout pick works</summary><p class="rule">A big game means at least 1.4 times the player's average over their last four games. The backtest found one sign that predicts it far better than anything else: DraftKings setting the player's line well above that recent average. Books see role changes before box scores do: a backup promoted to starter, a teammate ruled out, a game plan built around someone. The chance on each card comes from how often that gap produced a big game in past weeks. Hot streaks, matchups and game totals added almost nothing.</p>
+  <p class="rule">This predicts a big game compared with the player's recent games, not beating DraftKings' line: the line already expects most of the jump, and only about half of past picks went over it. Players ruled out are skipped, and lines too small to matter (under 40 yards, 3.5 catches or 10.5 carries) don't count.</p></details>`;
 function renderEdge() {
     document.title = 'Spotlight · Gridiron Scout';
-  let html = tabs('edge') + `<h2>This week's duo</h2><p class="note" style="margin-top:0">The two players with the strongest case to beat their DraftKings line, scored out of 100.</p>`;
+  let html = tabs('edge') + `<h2>Breakout duo</h2><p class="note" style="margin-top:0">The two players most likely to blow past their recent games this week.</p>`;
   if (!D.players) { view.innerHTML = html + '<div class="empty">Loading player stats…</div>'; return; }
   const anyLines = upcoming().some((g) => Array.isArray(D.props[g.id]) && D.props[g.id].length);
   const done = !(D.got < D.need) && upcoming().every((g) => D.props[g.id] && D.props[g.id] !== 'loading');
@@ -438,7 +461,7 @@ function gameProps(g) {
     const rows = ratedFor(g);
     body = duoBlock([g], 'in this game') + `<details class="all"${S.allOpen ? ' open' : ''}><summary>All ${rows.length} prop lines in this game</summary><div class="ctl">${sideCtl()}</div>${rows.length ? KEY + `<div class="edges">${rows.map(edgeRow).join('')}</div>` : ''}</details>`;
   }
-  return `<h2>Duo for this game</h2>${body}`;
+  return `<h2>Breakout duo for this game</h2>${body}`;
 }
 let soonT = null;
 const soon = () => { clearTimeout(soonT); soonT = setTimeout(render, 250); };

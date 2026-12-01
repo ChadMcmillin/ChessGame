@@ -12,9 +12,9 @@ quarterback, running back, wide receiver and tight end with a real role:
   games against their season average, and their last six box scores.
 - **Injury report** – Out, Doubtful, Questionable and IR tags from the game's injury list.
 - Players who have missed time are tagged with their games played, since their averages rest on fewer games.
-- **Spotlight** – at most two players a slate (and one or two per game) whose evidence all points to
-  a big night against their DraftKings line, each shown with the checks they passed. When nobody
-  passes every check, the closest cases are shown with the checks they failed.
+- **Spotlight: breakout duo** – the two players most likely to have a big game compared with their
+  own recent games (at least 1.4× their last-4 average), with a chance for each, the reason, and the
+  backtested track record. Each game page shows its own pair.
 - **Every line, ranked** (under Spotlight) – ranks every player with a DraftKings pregame prop line (passing, rushing and
   receiving yards, catches, carries, completions, attempts, pass TDs) by the chance they go over, or
   flip it to see who is most likely to fall short. Each card plots the player's last ten games
@@ -31,15 +31,19 @@ quarterback, running back, wide receiver and tight end with a real role:
 4. **Left out of the ranking** – lines far from the player's form (usually an injury, a new starter or a
    trade the stats can't see yet) are listed separately, and yardage lines under 15 (fringe roles) are skipped.
 
-### How Spotlight picks its one or two
+### How the breakout duo is picked
 
-Only headline lines count: yards, or 4.5+ catches. A player must pass three gates: a 62%+ chance
-from the estimate above, a record of clearing that line in 7 of 10 games and 3 of the last 5, and no
-injury-report listing. At least two of four supporting signals must also agree, and one of them must
-be momentum (form or usage rising): last-4 form at or above the season average; usage (targets,
-carries + targets, or pass attempts) over the last 3 at or above the season rate; a defence giving up
-3%+ more of the stat than average; and a team expected to score 23+ (from DraftKings' total and spread).
-The best line per player is kept, and the top two by chance plus agreeing signals are shown.
+`scripts/backtest.mjs` (`npm run backtest`) replays past weeks on DraftKings' closing lines, using only
+what was known before each game, and writes `data/backtest.json`, which the Spotlight shows.
+
+It found that recent form, matchups and game totals barely predict a big game, but one thing does:
+DraftKings setting a player's line well above their last-4 average. Books see role changes before box
+scores do (a backup promoted, a teammate ruled out). Over weeks 4–12, lines 1.5× or more above recent
+form produced a big game 72% of the time against 23% overall, and each week's top two picks had one
+16 of 18 times. The chance shown is a logistic curve fitted to those weeks (`bigChance` in `js/scout.js`).
+
+This is about outperforming recent games, not beating the line: only 10 of those 18 picks went over
+DraftKings' number, and across all lines no signal tested beat the line reliably.
 
 These are estimates from public stats, not guarantees: the line already reflects information the model
 doesn't have.

@@ -402,3 +402,31 @@ export function pickDuo(cases) {
   const partner = pass(a.pos) && all.find((c) => c !== a && c.team === a.team && pass(c.pos) && (c.pos === 'QB') !== (a.pos === 'QB') && c.score >= b.score - 5);
   return partner ? { duo: [a, partner], stack: true } : { duo: [a, b], stack: false };
 }
+
+// ---------- breakout: who is set to blow past their recent games ----------
+// A "big game" is at least 1.4× the player's average over their last four games.
+// Backtested on weeks 4–12 (only information from before each game), the strongest sign of one was
+// DraftKings' line sitting far above that recent average: the market sees a bigger role coming
+// (a promotion, a teammate out, a better matchup) before the box scores do. The chance below is a
+// logistic curve fitted to those weeks: line 1.3× recent ≈ 37%, 1.5× ≈ 50%, 2× ≈ 74%, against 23% overall.
+export const BIG = 1.4;
+const BO_A = -1.493, BO_B = 3.674;
+const BO_TYPES = new Set([8, 11, 12, 13, 14, 18, 20]);
+export const bigChance = (ratio) => 1 / (1 + Math.exp(-(BO_A + BO_B * Math.log(Math.min(4, Math.max(0.25, ratio))))));
+export function breakout({ log, typeId, line }) {
+  const t = Number(typeId), def = PROP_TYPES[t];
+  if (!def || !BO_TYPES.has(t) || line == null) return null;
+  const vals = seriesFor((log || []).map((r) => r.s), def.stats);
+  if (vals.length < 3) return null;
+  const last4 = vals.slice(0, 4), recent = avg(last4), season = avg(vals);
+  const ratio = line / Math.max(recent, line / 4);
+  // Lines too small for a "big game" to mean much are left out.
+  const meaningful = t === 14 ? line >= 3.5 : t === 11 ? line >= 10.5 : t === 8 || t === 18 ? true : line >= 40;
+  return { stat: PROP_STAT[t][0], line, recent, season, last4, ratio, p: bigChance(ratio), target: BIG * recent, meaningful, roleChange: recent < 0.6 * line };
+}
+// The two players most likely to have a big game: their best line each.
+export function pickBreakouts(cases, max = 2) {
+  const best = new Map();
+  for (const c of cases) if (c.b?.meaningful && (!best.has(c.pid) || best.get(c.pid).b.p < c.b.p)) best.set(c.pid, c);
+  return [...best.values()].sort((a, b) => b.b.p - a.b.p).slice(0, max);
+}

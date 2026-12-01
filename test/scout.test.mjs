@@ -122,3 +122,19 @@ test('teammates out: only fresh absences open up volume', () => {
   assert.ok(Math.abs(fresh.vol - 9 * (6 / 21)) < 1e-9 && fresh.names[0] === 'star');
   assert.equal(X.opportunity(team[0], team, new Set(['longgone'])).vol, 0);
 });
+
+test('breakout: big-game chance rises with how far the line sits above recent games', () => {
+  const log = [50, 40, 60, 50, 70, 80].map((v) => ({ s: { receivingYards: v } }));
+  const b = X.breakout({ log, typeId: 13, line: 75.5 });
+  assert.equal(b.recent, 50); assert.ok(Math.abs(b.ratio - 1.51) < 1e-9);
+  assert.ok(Math.abs(b.p - 0.5) < 0.02, `${b.p}`);
+  assert.equal(b.target, 70); assert.ok(b.meaningful); assert.ok(!b.roleChange);
+  assert.ok(X.bigChance(2) > X.bigChance(1.3) && X.bigChance(1.3) > X.bigChance(1));
+  // A backup who barely played gets a capped ratio and is flagged as a role change.
+  const backup = X.breakout({ log: [0, 2, 0, 5].map((v) => ({ s: { passingYards: v } })), typeId: 8, line: 190.5 });
+  assert.ok(backup.roleChange && backup.ratio === 4);
+  // Small lines don't count; two different players come back.
+  assert.ok(!X.breakout({ log, typeId: 13, line: 30.5 }).meaningful);
+  const c = (pid, p) => ({ pid, b: { meaningful: true, p } });
+  assert.deepEqual(X.pickBreakouts([c('a', 0.6), c('a', 0.9), c('b', 0.7), c('c', 0.5)]).map((x) => x.pid), ['a', 'b']);
+});
