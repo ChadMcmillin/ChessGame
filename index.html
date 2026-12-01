@@ -172,13 +172,17 @@ details.all{margin-top:22px;border-top:1px solid var(--line)}
 details.all>summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
 details.sus{margin-top:18px}
 details.sus summary{cursor:pointer;font-weight:600;padding:10px 0;min-height:44px}
+.sport{display:inline-flex;border:1px solid rgba(255,255,255,.35);border-radius:999px;overflow:hidden;margin-bottom:10px}
+.sport a{padding:5px 14px;font-size:13px;font-weight:700;text-decoration:none;color:#fff}
+.sport a.on{background:#fff;color:var(--turf2)}
 .foot{max-width:1240px;margin:0 auto;padding-block:0 40px;color:var(--mut);font-size:13px}
 @media(max-width:600px){.row,.hd{grid-template-columns:minmax(0,1fr) repeat(5,3.1em)}.row,.hd{gap:0 2px}.row .n{font-size:14px}.hd{font-size:10.5px}.who b{font-size:14px}.split{grid-template-columns:minmax(0,1fr)}.mid{min-width:4em;padding:8px}.side .nm{font-size:13px}}
 </style>
 </head>
 <body>
 <header class="field g"><div class="in">
-  <div><h1><a href="#">Gridiron Scout</a></h1>
+  <div><nav class="sport" aria-label="Sport"><a href="index.html" class="on" aria-current="page">NFL</a><a href="nba.html">NBA</a></nav>
+  <h1><a href="#">Gridiron Scout</a></h1>
   <p>Pick a game to see each team's quarterbacks, running backs, receivers and tight ends: usage, yards and touchdowns per game.</p></div>
   <div class="src" id="src">Loading games…</div>
 </div></header>
