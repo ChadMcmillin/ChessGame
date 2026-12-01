@@ -44,6 +44,19 @@ The best line per player is kept, and the top two by chance plus agreeing signal
 These are estimates from public stats, not guarantees: the line already reflects information the model
 doesn't have.
 
+### NBA (`nba.html`)
+
+Switch with the NFL / NBA toggle at the top. Today's games and the next two days', and for each game:
+
+- DraftKings' spread and total, and each team's expected score from them.
+- Both injury reports.
+- Both rotations, sorted by minutes (players ruled out drop to the bottom): minutes, points,
+  rebounds, assists and threes per game. Tap a player for shooting splits, their share of the
+  team's points and shots, a points trend and their last ten box scores.
+- DraftKings' player lines (points, rebounds, assists, threes and the combos) next to each player's
+  season, last-5 and last-10 averages and how many of their last ten games went over. These are
+  plain counts for research, not predictions.
+
 Everything comes from ESPN's public feed, called from the browser: one request covers the whole
 league's season stats (cached three hours), plus the game's injury report and, on tap, a player's
 game log. No accounts or keys.

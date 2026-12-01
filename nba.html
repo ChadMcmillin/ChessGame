@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="theme-color" content="#0b5a30">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Scout">
+<title>Gridiron Scout NBA</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1310);--ink:light-dark(#0e1712,#e8efe9);--mut:light-dark(#56655c,#93a39a);--line:light-dark(#dfe6e1,#22312a);--panel:light-dark(#f5f8f6,#111c17);--turf:light-dark(#0f6b3a,#2fa766);--turf2:light-dark(#0b5a30,#17432c);--tint:light-dark(#e6efe9,#16241c);--red:light-dark(#b8322a,#ff7a6b);--amber:light-dark(#9a6a00,#f0b429)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:inherit}
+.g{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.field{background:var(--turf2);background-image:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),rgba(255,255,255,.15) calc(10% - 2px) 10%);color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 22px);padding-bottom:18px}
+.in{max-width:1240px;margin:0 auto}
+.field .in{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:10px 24px}
+h1{font:700 clamp(34px,6vw,48px)/1.02 'Barlow Condensed',Inter,sans-serif;margin:0}
+h1 a{text-decoration:none}
+.field p{margin:4px 0 0;color:#d9eadf;max-width:62ch;font-size:15px}
+.src{font-size:13px;background:rgba(0,0,0,.25);padding:6px 10px;border-radius:6px;color:#e7f2ea}
+main{max-width:1240px;margin:0 auto;padding-block:20px 60px}
+h2{font:700 26px/1.1 'Barlow Condensed',Inter,sans-serif;margin:26px 0 10px}
+.day{font:700 20px/1.2 'Barlow Condensed',Inter,sans-serif;color:var(--turf);margin:22px 0 10px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px}
+.card{display:block;text-decoration:none;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)}
+.card:hover{border-color:var(--turf)}
+.ch{display:flex;justify-content:space-between;gap:8px;padding:7px 12px;background:var(--panel);font-size:13px;color:var(--mut);border-bottom:1px solid var(--line)}
+.ch b{color:var(--red);font-weight:600}
+.tr{display:grid;grid-template-columns:8px minmax(0,1fr) auto;gap:4px 10px;padding:9px 12px 0;align-items:center}
+.tr:last-child{padding-bottom:11px}
+.sw{width:8px;height:100%;min-height:36px;border-radius:2px;grid-row:span 2}
+.tn{font-weight:700;font-size:16px}
+.tn small{font-weight:400;color:var(--mut);font-size:13px;margin-left:6px}
+.sc{font:700 22px 'Barlow Condensed',Inter,sans-serif;font-variant-numeric:tabular-nums}
+.teaser{grid-column:2/-1;font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.back{display:inline-block;margin:0 0 12px;font-weight:600;color:var(--turf);text-decoration:none;padding:6px 0}
+.band{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);border-radius:12px;overflow:hidden}
+.side{padding:18px clamp(14px,3vw,28px);display:grid;gap:2px}
+.side.home{text-align:right}
+.big{font:700 clamp(52px,9vw,84px)/.9 'Barlow Condensed',Inter,sans-serif;letter-spacing:-.01em}
+.side .nm{font-weight:600;font-size:15px}
+.side .rc{font-size:13px;opacity:.85}
+.mid{display:grid;place-content:center;text-align:center;padding:10px 14px;background:var(--panel);font-size:13px;color:var(--mut);min-width:5.5em}
+.mid b{font:700 26px 'Barlow Condensed',Inter,sans-serif;color:var(--ink)}
+.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px;margin-top:14px}
+.split h3{font-size:14px;margin:0 0 6px;font-weight:600}
+.stack{display:flex;height:26px;border-radius:4px;overflow:hidden;background:var(--tint)}
+.stack i{display:grid;place-content:center;font-style:normal;font-size:12px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden}
+.stack .WR{background:var(--turf)}.stack .TE{background:light-dark(#3d7fa6,#5a9ec7)}.stack .RB{background:light-dark(#8a6d2f,#c49a45)}
+.off{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut);margin-top:6px;font-variant-numeric:tabular-nums}
+.off b{color:var(--ink)}
+.chips{position:sticky;top:0;z-index:3;background:var(--bg);display:flex;gap:6px;flex-wrap:wrap;padding:12px 0 10px;margin-top:10px;border-bottom:1px solid var(--line)}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:7px 14px;min-height:40px;font-weight:600;font-size:14px}
+.chip.on{background:var(--turf);border-color:var(--turf);color:#fff}
+.note{font-size:13px;color:var(--mut);margin:8px 0 0}
+.pair{display:grid;gap:18px}
+@media(min-width:900px){.pair{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}}
+.tlab{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;padding:4px 0 6px;border-bottom:2px solid var(--ink)}
+.tlab i{width:12px;height:12px;border-radius:2px}
+.row,.hd{display:grid;grid-template-columns:minmax(0,1fr) repeat(5,3.7em);gap:0 4px;align-items:center}
+.hd{font-size:12px;color:var(--mut);padding:6px 0 4px;border-bottom:1px solid var(--line)}
+.hd span,.row .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.row{width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:8px 0;min-height:52px}
+.row:hover{background:var(--panel)}
+.row .n{font-size:15px}
+.row .n.k{font-weight:700}
+.who{display:grid;gap:3px}
+.who b{font-size:15px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.gp{font-size:12px;font-weight:400;color:var(--mut);margin-left:6px;white-space:nowrap}
+.bar{height:5px;border-radius:3px;background:var(--tint);overflow:hidden;margin-right:10px}
+.bar i{display:block;height:100%}
+.inj{display:inline-block;font-size:11px;font-weight:700;padding:1px 5px;border-radius:4px;margin-left:6px;vertical-align:2px;border:1px solid currentColor}
+.inj.out{color:var(--red)}.inj.q{color:var(--amber)}.inj.o{color:var(--mut)}
+.more{border:0;background:none;color:var(--turf);font-weight:600;font-size:14px;padding:10px 0;min-height:44px}
+.det{padding:10px 0 14px;border-bottom:1px solid var(--line);background:var(--bg)}
+.det p{margin:0 0 8px;font-size:14px}
+.spark{position:relative;height:84px;margin:6px 0 4px}
+.spark svg{position:absolute;inset:0;width:100%;height:100%}
+.sl{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;margin-top:8px}
+th,td{text-align:right;padding:5px 4px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+th{font-weight:600;color:var(--mut)}
+.empty{padding:30px 10px;text-align:center;color:var(--mut)}
+.tabs{display:flex;gap:2px;margin:0 0 4px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs a{padding:10px 14px;font-weight:600;text-decoration:none;color:var(--mut);border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap;min-height:44px}
+.tabs a.on{color:var(--ink);border-color:var(--turf)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:4px 0 8px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.seg button{border:0;background:none;padding:7px 16px;font-weight:600;min-height:40px;font-size:14px}
+.seg .on{background:var(--turf);color:#fff}
+.edges{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr))}
+.edge{border:1px solid var(--line);border-radius:10px;padding:12px 14px 10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:start;background:var(--bg)}
+.edge .pl{font-weight:700;font-size:16px;line-height:1.3}
+.edge .pl a{text-decoration:none}
+.edge .pl small{font-weight:400;color:var(--mut);font-size:13px;margin-left:6px;white-space:nowrap}
+.edge .pr{font:700 21px/1.15 'Barlow Condensed',Inter,sans-serif}
+.edge .pc{grid-row:1/span 2;grid-column:2;text-align:right;font:700 38px/1 'Barlow Condensed',Inter,sans-serif;color:var(--turf);font-variant-numeric:tabular-nums}
+.edge .pc small{display:block;font:500 12px Inter,sans-serif;color:var(--mut);margin-top:2px}
+.strip{grid-column:1/-1;position:relative;height:48px;margin:10px 0 4px;border-bottom:1px solid var(--line)}
+.strip .d{position:absolute;width:10px;height:10px;border-radius:50%;transform:translateX(-50%);background:var(--mut);opacity:.55}
+.strip .d.hit{background:var(--turf);opacity:1}
+.strip .ln{position:absolute;top:12px;bottom:0;width:2px;margin-left:-1px;background:var(--ink)}
+.strip .lt{position:absolute;top:-2px;font-size:11px;font-weight:600;transform:translateX(-50%);white-space:nowrap}
+.strip .pj{position:absolute;bottom:-6px;width:11px;height:11px;margin-left:-5.5px;background:var(--amber);transform:rotate(45deg)}
+.why{grid-column:1/-1;font-size:13px;color:var(--mut);line-height:1.45}
+.why .flag{color:var(--red);font-weight:600}
+.key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mut);margin:0 0 10px}
+.key i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--turf);margin-right:5px;vertical-align:0}
+.key i.u{background:var(--mut);opacity:.55}.key i.l{width:2px;height:11px;border-radius:0;background:var(--ink)}.key i.p{border-radius:0;background:var(--amber);transform:rotate(45deg)}
+.shines{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));margin:6px 0 8px}
+.shine{border:1px solid var(--line);border-top:8px solid var(--tc);border-radius:12px;padding:14px 16px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;background:var(--bg)}
+.shine.miss{border-top-color:var(--line)}
+.shine .tag{grid-column:1/-1;font-size:13px;font-weight:600;color:var(--mut)}
+.shine .nm{font:700 clamp(30px,5vw,40px)/1.02 'Barlow Condensed',Inter,sans-serif}
+.shine .nm a{text-decoration:none}
+.shine .sub{font-size:14px;color:var(--mut)}
+.shine .pr{font:700 26px/1.1 'Barlow Condensed',Inter,sans-serif;margin-top:4px}
+.shine .pc{grid-row:2/span 3;grid-column:2;text-align:right;font:700 56px/1 'Barlow Condensed',Inter,sans-serif;color:var(--turf);font-variant-numeric:tabular-nums}
+.shine .pc small{display:block;font:500 12px Inter,sans-serif;color:var(--mut);margin-top:4px}
+.checks{grid-column:1/-1;list-style:none;margin:6px 0 0;padding:0;display:grid;gap:5px;font-size:14px}
+.checks li{display:grid;grid-template-columns:22px minmax(0,1fr);align-items:start;line-height:1.4}
+.checks li::before{content:'';width:15px;height:15px;border-radius:50%;margin-top:2px;background:var(--turf) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
+.checks li.no{color:var(--mut)}
+.checks li.no::before{background:var(--tint) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5 5l6 6M11 5l-6 6' fill='none' stroke='%2393a39a' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") center/contain no-repeat}
+.checks li.gate{font-weight:600}
+.checks li.no.gate{color:var(--red)}
+.rule{font-size:13px;color:var(--mut);max-width:80ch;margin:0 0 10px}
+details.all{margin-top:22px;border-top:1px solid var(--line)}
+details.all>summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
+details.sus{margin-top:18px}
+details.sus summary{cursor:pointer;font-weight:600;padding:10px 0;min-height:44px}
+.foot{max-width:1240px;margin:0 auto;padding-block:0 40px;color:var(--mut);font-size:13px}
+@media(max-width:600px){.row,.hd{grid-template-columns:minmax(0,1fr) repeat(5,3.1em)}.row,.hd{gap:0 2px}.row .n{font-size:14px}.hd{font-size:10.5px}.who b{font-size:14px}.split{grid-template-columns:minmax(0,1fr)}.mid{min-width:4em;padding:8px}.side .nm{font-size:13px}}
+/* NBA additions */
+.sport{display:inline-flex;border:1px solid rgba(255,255,255,.35);border-radius:999px;overflow:hidden;margin-bottom:10px}
+.sport a{padding:5px 14px;font-size:13px;font-weight:700;text-decoration:none;color:#fff}
+.sport a.on{background:#fff;color:var(--turf2)}
+.lines{font-size:13px;color:var(--mut);margin:8px 0 0;font-variant-numeric:tabular-nums}
+.lines b{color:var(--ink)}
+.injs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 24px;margin-top:14px}
+.injs h3{font-size:14px;margin:0 0 4px}
+.injs p{margin:0;font-size:13px;color:var(--mut);line-height:1.6}
+.injs .inj{margin-left:0;margin-right:4px}
+.ptable{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.ptable th,.ptable td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.ptable th:first-child,.ptable td:first-child{text-align:left;white-space:normal}
+.ptable th{font-size:12px;color:var(--mut);font-weight:600}
+.ptable td small{color:var(--mut);font-size:12px;margin-left:4px}
+.ov{font-weight:700}
+.ov.hi{color:var(--turf)}.ov.lo{color:var(--red)}
+.mini{display:inline-flex;gap:2px;vertical-align:middle;margin-left:6px}
+.mini i{width:5px;height:14px;border-radius:1px;background:var(--tint)}
+.mini i.y{background:var(--turf)}
+@media(max-width:600px){.injs{grid-template-columns:minmax(0,1fr)}.ptable{font-size:13px}.ptable th,.ptable td{padding:6px 3px}.mini{display:none}.ptable td small{display:block;margin-left:0}.ptable th:nth-child(5),.ptable td:nth-child(5){display:none}.ptable td:first-child .inj{margin-left:0}}
+</style>
+</head>
+<body>
+<header class="field g"><div class="in">
+  <div><nav class="sport" aria-label="Sport"><a href="index.html">NFL</a><a href="nba.html" class="on" aria-current="page">NBA</a></nav>
+  <h1><a href="#">Gridiron Scout</a></h1>
+  <p>Tonight's NBA games: every rotation player's minutes, scoring, boards, assists and threes, the injury report, and DraftKings' player lines next to what each player has actually done.</p></div>
+  <div class="src" id="src">Loading games…</div>
+</div></header>
+<main class="g" id="view"><div class="empty">Loading games…</div></main>
+<p class="foot g">Stats: ESPN, regular season, per game. Prop lines: DraftKings via ESPN, shown for research only, with no prices or predictions.</p>
+
+<script type="module">
+import * as N from './js/nba.js';
+
+const D = { games: [], players: null, byId: {}, inj: {}, logs: {}, props: {}, snap: null, err: '', need: 0, got: 0 };
+const S = { open: null, ptype: 1, more: {} };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const safeColor = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : '#555555');
+const fmt = (v, d = 1) => (v == null || isNaN(v) ? '—' : d ? v.toFixed(d) : String(Math.round(v)));
+const view = document.getElementById('view'), src = document.getElementById('src');
+function onColor(hex) { const n = parseInt(safeColor(hex).slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#111' : '#fff'; }
+const et = (d, o) => { try { return new Date(d).toLocaleString('en-US', { timeZone: 'America/New_York', ...o }); } catch { return ''; } };
+const tip = (g) => (g.state === 'pre' ? et(g.date, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) + ' ET' : g.detail);
+const fL = (n) => (n > 0 ? `+${n}` : `${n}`);
+let soonT = null;
+const soon = () => { clearTimeout(soonT); soonT = setTimeout(render, 200); };
+
+function injChip(gid, id) {
+  const i = D.inj[gid]?.[id]; if (!i) return '';
+  const s = i.status.toLowerCase(), cls = /out|suspend/.test(s) ? 'out' : /day|question|doubt|probable/.test(s) ? 'q' : 'o';
+  const short = /out/.test(s) ? 'OUT' : /day-to-day/.test(s) ? 'DTD' : /doubt/.test(s) ? 'D' : /question/.test(s) ? 'Q' : /probable/.test(s) ? 'P' : i.status.slice(0, 4).toUpperCase();
+  return `<span class="inj ${cls}" title="${esc(i.status)}${i.what ? ': ' + esc(i.what) : ''}">${esc(short)}</span>`;
+}
+function linesText(g) {
+  const { total, spreadHome } = g.lines || {};
+  if (total == null && spreadHome == null) return '';
+  const fav = spreadHome == null ? '' : spreadHome < 0 ? `${g.home.abbr} ${fL(spreadHome)}` : spreadHome > 0 ? `${g.away.abbr} ${fL(-spreadHome)}` : 'Pick’em';
+  const ip = (t) => N.impliedPoints(g, t.id);
+  return `DraftKings: <b>${esc(fav)}</b>${total != null ? ` · total <b>${esc(total)}</b>` : ''}${ip(g.home) != null ? ` · expected score ${esc(g.away.abbr)} ${fmt(ip(g.away))}, ${esc(g.home.abbr)} ${fmt(ip(g.home))}` : ''}`;
+}
+
+// ---------- home ----------
+function teaser(t) {
+  if (!D.players) return '';
+  const r = N.rotation(D.players, t.id);
+  const top = [...r].sort((a, b) => b.pts - a.pts)[0], reb = [...r].sort((a, b) => b.reb - a.reb)[0];
+  return [top && `${top.short} ${fmt(top.pts)} ppg`, reb && reb !== top && `${reb.short} ${fmt(reb.reb)} rpg`].filter(Boolean).join(' · ');
+}
+function renderHome() {
+  document.title = 'Gridiron Scout NBA';
+  const list = D.games.filter((g) => g.state !== 'post' && (!D.snap || Date.parse(g.date) > Date.now() - 3 * 36e5));
+  if (!list.length) { view.innerHTML = `<div class="empty">${esc(D.err || 'No NBA games scheduled in the next few days.')}</div>`; return; }
+  let last = '', html = '';
+  for (const g of list) {
+    const day = et(g.date, { weekday: 'long', month: 'short', day: 'numeric' });
+    if (day !== last) { html += `${last ? '</div>' : ''}<h3 class="day">${esc(day)}</h3><div class="cards">`; last = day; }
+    const row = (t) => `<div class="tr"><i class="sw" style="background:${safeColor(t.color)}"></i><span class="tn">${esc(t.abbr)}<small>${esc(t.name)} ${esc(t.record)}</small></span><span class="sc">${g.state === 'pre' ? '' : esc(t.score)}</span><span class="teaser">${esc(teaser(t))}</span></div>`;
+    html += `<a class="card" href="#g-${esc(g.id)}"><div class="ch"><span>${esc(g.away.name)} at ${esc(g.home.name)}</span>${g.state === 'in' ? `<b>Live · ${esc(g.detail)}</b>` : `<span>${esc(tip(g))}</span>`}</div>${row(g.away)}${row(g.home)}</a>`;
+  }
+  view.innerHTML = html + '</div>' + (D.players ? '' : '<p class="note">Loading player stats…</p>');
+}
+
+// ---------- game ----------
+const COLS = [['MIN', 'Minutes per game', (p) => p.min], ['PTS', 'Points per game', (p) => p.pts], ['REB', 'Rebounds per game', (p) => p.reb], ['AST', 'Assists per game', (p) => p.ast], ['3PM', 'Threes made per game', (p) => p.tpm]];
+function detail(g, p) {
+  const log = D.logs[p.id], sh = N.shares(D.players, p);
+  const line = `${p.gp} games · ${fmt(N.pct(p.fgm, p.fga))}% FG, ${fmt(N.pct(p.tpm, p.tpa))}% 3PT on ${fmt(p.tpa)} a game, ${fmt(N.pct(p.ftm, p.fta))}% FT · ${fmt(p.stl)} stl, ${fmt(p.blk)} blk, ${fmt(p.tov)} tov · ${Math.round(sh.pts * 100)}% of the team's points and ${Math.round(sh.fga * 100)}% of its shots when playing`;
+  let body;
+  if (!log) body = '<p class="note">Loading game log…</p>';
+  else if (log === 'na') body = `<p class="note">${D.snap ? 'Game-by-game logs load on the live site.' : 'Could not load the game log.'}</p>`;
+  else {
+    const played = log.filter((r) => (r.s.minutes || 0) > 0), recent = played.slice(0, 12).reverse(), ys = recent.map((r) => r.s.points || 0), n = ys.length;
+    const max = Math.max(1, ...ys) * 1.1, x = (i) => (n === 1 ? 50 : (i / (n - 1)) * 100), y = (v) => 100 - (v / max) * 100;
+    const pts = ys.map((v, i) => `${x(i).toFixed(2)},${y(v).toFixed(2)}`).join(' ');
+    const svg = n ? `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,100 ${pts} 100,100" fill="var(--tint)"/><line x1="0" x2="100" y1="${y(p.pts).toFixed(2)}" y2="${y(p.pts).toFixed(2)}" stroke="var(--mut)" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/><polyline points="${pts}" fill="none" stroke="var(--turf)" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>` : '';
+    const l5 = played.slice(0, 5), a5 = l5.length ? l5.reduce((a, r) => a + (r.s.points || 0), 0) / l5.length : null;
+    const mine = (D.props[g.id] || []).filter?.((pr) => pr.pid === p.id) || [];
+    const lines = mine.length ? `<p class="note">DraftKings lines tonight: ${mine.map((pr) => { const v = N.lineVsGames(log, pr.t, pr.line); return `${esc(N.PROPS[pr.t][0])} ${esc(pr.line)} (over in ${v.over10} of last ${v.n10})`; }).join(' · ')}</p>` : '';
+    body = `<div class="sl"><span>Points, last ${n} games (oldest to newest)</span><span>Season ${fmt(p.pts)} · last 5 ${fmt(a5)}</span></div><div class="spark">${svg}</div>${lines}
+      <div class="scroll"><table><thead><tr><th>Date</th><th>Opp</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>3PM</th><th>FG</th></tr></thead><tbody>${log.slice(0, 10).map((r) => `<tr><td>${esc(et(r.date, { month: 'numeric', day: 'numeric' }))}</td><td>${esc(r.opp)}</td><td>${fmt(r.s.minutes, 0)}</td><td>${fmt(r.s.points, 0)}</td><td>${fmt(r.s.totalRebounds, 0)}</td><td>${fmt(r.s.assists, 0)}</td><td>${fmt(r.s.threePointFieldGoalsMade, 0)}</td><td>${fmt(r.s.fieldGoalsMade, 0)}-${fmt(r.s.fieldGoalsAttempted, 0)}</td></tr>`).join('')}</tbody></table></div>`;
+  }
+  return `<div class="det"><p>${esc(line)}</p>${body}</div>`;
+}
+function teamBlock(g, t, maxPts) {
+  // Players ruled out tonight drop to the bottom, so the top of the list is tonight's rotation.
+  const isOut = (p) => /out|suspend/i.test(D.inj[g.id]?.[p.id]?.status || '');
+  const all = N.rotation(D.players, t.id).sort((a, b) => isOut(a) - isOut(b)), k = t.id, shown = S.more[k] ? all : all.slice(0, 9);
+  const games = Math.max(1, ...all.map((p) => p.gp));
+  const rows = shown.map((p) => {
+    const open = S.open === p.id;
+    return `<button class="row" data-p="${esc(p.id)}" aria-expanded="${open}"><span class="who"><b>${esc(p.name)}${injChip(g.id, p.id)}${p.gp < games - 3 ? `<span class="gp">${p.gp} g</span>` : ''}</b><span class="bar"><i style="width:${((p.pts / maxPts) * 100).toFixed(1)}%;background:${safeColor(t.color)}"></i></span></span>${COLS.map((c, i) => `<span class="n${i === 1 ? ' k' : ''}">${fmt(c[2](p))}</span>`).join('')}</button>${open ? detail(g, p) : ''}`;
+  }).join('');
+  return `<div><div class="tlab"><i style="background:${safeColor(t.color)}"></i>${esc(t.full)}</div>
+    <div class="hd"><span style="text-align:left">Player</span>${COLS.map((c) => `<span title="${esc(c[1])}">${c[0]}</span>`).join('')}</div>
+    ${rows || '<p class="note">No stats yet.</p>'}
+    ${all.length > 9 ? `<button class="more" data-more="${esc(k)}">${S.more[k] ? 'Show fewer' : `Show ${all.length - 9} more`}</button>` : ''}</div>`;
+}
+function injuries(g) {
+  const I = D.inj[g.id];
+  if (!I) return '<p class="note">Loading injury report…</p>';
+  const list = (t) => { const ps = Object.entries(I).filter(([, i]) => i.team === t.id); return ps.length ? ps.map(([id, i]) => `${injChip(g.id, id)}${esc(i.name)}${i.what ? ` <span style="opacity:.75">(${esc(i.what)})</span>` : ''}`).join('<br>') : 'Nobody listed'; };
+  return `<div class="injs"><div><h3>${esc(g.away.abbr)} injury report</h3><p>${list(g.away)}</p></div><div><h3>${esc(g.home.abbr)} injury report</h3><p>${list(g.home)}</p></div></div>`;
+}
+function propSection(g) {
+  const P = D.props[g.id];
+  if (!P || P === 'loading') return '<h2>DraftKings lines vs recent games</h2><p class="note">Loading prop lines…</p>';
+  if (P === 'err' || !P.length) return `<h2>DraftKings lines vs recent games</h2><p class="note">${P === 'err' ? 'Could not load prop lines.' : "DraftKings hasn't posted player props for this game yet. They usually appear the day of the game."}</p>`;
+  const types = N.PROP_ORDER.filter((t) => P.some((pr) => pr.t === t)), cur = types.includes(S.ptype) ? S.ptype : types[0];
+  const rows = P.filter((pr) => pr.t === cur && D.byId[pr.pid]).sort((a, b) => b.line - a.line).map((pr) => {
+    const p = D.byId[pr.pid], log = D.logs[pr.pid], t = p.team === g.home.id ? g.home : g.away;
+    if (!Array.isArray(log)) return `<tr><td>${esc(p.name)}<small>${esc(t.abbr)}</small></td><td>${esc(pr.line)}</td><td colspan="4">${log === 'na' ? '—' : 'loading…'}</td></tr>`;
+    const v = N.lineVsGames(log, cur, pr.line), cls = v.n10 && v.over10 / v.n10 >= 0.7 ? ' hi' : v.n10 && v.over10 / v.n10 <= 0.3 ? ' lo' : '';
+    const mini = `<span class="mini" aria-hidden="true">${v.vals.slice().reverse().map((x) => `<i class="${x > pr.line ? 'y' : ''}"></i>`).join('')}</span>`;
+    const moved = pr.open != null && pr.open !== pr.line ? `<small>opened ${esc(pr.open)}</small>` : '';
+    return `<tr><td>${esc(p.name)}<small>${esc(t.abbr)}</small>${injChip(g.id, p.id)}</td><td><b>${esc(pr.line)}</b>${moved}</td><td>${fmt(v.season)}</td><td>${fmt(v.avg5)}</td><td>${fmt(v.avg10)}</td><td><span class="ov${cls}">${v.over10} of ${v.n10}</span>${mini}</td></tr>`;
+  }).join('');
+  return `<h2>DraftKings lines vs recent games</h2>
+    <div class="chips">${types.map((t) => `<button class="chip${t === cur ? ' on' : ''}" data-ptype="${t}">${esc(N.PROPS[t][0])}</button>`).join('')}</div>
+    ${D.got < D.need ? `<p class="note">Loading game logs: ${D.got} of ${D.need}…</p>` : ''}
+    <div class="scroll"><table class="ptable"><thead><tr><th>Player</th><th>Line</th><th>Season</th><th>Last 5</th><th>Last 10</th><th>Over, last 10</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="note">Plain counts from each player's games, for research. They are not predictions: DraftKings already knows these numbers when it sets the line.</p>`;
+}
+function renderGame(id) {
+  const g = D.games.find((x) => x.id === id);
+  if (!g) { view.innerHTML = `<a class="back" href="#">← All games</a><div class="empty">That game isn't on the schedule.</div>`; return; }
+  document.title = `${g.away.abbr} at ${g.home.abbr} · Gridiron Scout NBA`;
+  const side = (t, cls) => `<div class="side ${cls}" style="background:${safeColor(t.color)};color:${onColor(t.color)}"><span class="big">${esc(t.abbr)}</span><span class="nm">${esc(t.full)}</span><span class="rc">${esc(t.record)}${g.state !== 'pre' ? ` · ${esc(t.score)}` : ''}</span></div>`;
+  let html = `<a class="back" href="#">← All games</a><div class="band">${side(g.away, 'away')}<div class="mid"><b>at</b>${esc(tip(g))}</div>${side(g.home, 'home')}</div><p class="lines">${linesText(g)}</p>`;
+  if (!D.players) { view.innerHTML = html + '<div class="empty">Loading player stats…</div>'; return; }
+  const maxPts = Math.max(1, ...[...N.rotation(D.players, g.away.id), ...N.rotation(D.players, g.home.id)].map((p) => p.pts));
+  html += injuries(g) + `<h2>Rotations</h2><p class="note" style="margin-top:0">Sorted by minutes. Tap a player for their last ten games and points trend.</p>
+    <div class="pair">${teamBlock(g, g.away, maxPts)}${teamBlock(g, g.home, maxPts)}</div>` + (g.state === 'pre' ? propSection(g) : '');
+  view.innerHTML = html;
+}
+
+// ---------- data ----------
+async function loadInj(id) {
+  if (D.inj[id]) return;
+  try { D.inj[id] = D.snap ? D.snap.injuries?.[id] || {} : await N.loadInjuries(id); } catch { D.inj[id] = {}; }
+  soon();
+}
+async function ensureProps(id) {
+  if (D.props[id] || !D.players) return;
+  D.props[id] = 'loading';
+  try { D.props[id] = D.snap ? D.snap.props?.[id] || [] : await N.loadProps(id); } catch { D.props[id] = 'err'; return soon(); }
+  const pids = [...new Set(D.props[id].map((p) => p.pid))].filter((pid) => D.byId[pid] && !D.logs[pid]);
+  D.need += pids.length; soon();
+  await N.pool(pids, 6, async (pid) => {
+    if (!D.logs[pid]) { try { D.logs[pid] = D.snap ? D.snap.logs?.[pid] || 'na' : await N.loadLog(pid); } catch { D.logs[pid] = 'na'; } }
+    D.got++; soon();
+  });
+}
+async function openPlayer(id) {
+  S.open = S.open === id ? null : id; render();
+  if (!S.open || D.logs[id]) return;
+  try { D.logs[id] = D.snap ? D.snap.logs?.[id] || 'na' : await N.loadLog(id); } catch { D.logs[id] = 'na'; }
+  if (S.open === id) render();
+}
+function render() {
+  const m = location.hash.match(/^#g-(\d+)$/);
+  if (m) {
+    if (S.game !== m[1]) { S.game = m[1]; S.open = null; loadInj(m[1]); }
+    const g = D.games.find((x) => x.id === m[1]);
+    if (g?.state === 'pre') ensureProps(m[1]);
+    renderGame(m[1]);
+  } else { S.game = null; renderHome(); }
+}
+async function boot() {
+  let season, type = 2;
+  try { const r = await N.loadGames(); D.games = r.games; season = r.season; type = r.type === 3 ? 2 : r.type || 2; src.textContent = 'Live from ESPN'; }
+  catch {
+    D.snap = await N.snapshot();
+    if (D.snap) { D.games = D.snap.games; src.textContent = `Snapshot from ${D.snap.asOf}: the live feed isn't reachable here`; }
+    else { D.err = "Couldn't reach ESPN's feed. Check your connection and reload."; src.textContent = 'Offline'; }
+  }
+  render();
+  try { D.players = D.snap ? D.snap.players : season ? await N.loadPlayers(season, type) : null; } catch { D.err = "Couldn't load player stats. Reload to try again."; }
+  if (D.players) D.byId = Object.fromEntries(D.players.map((p) => [p.id, p]));
+  render();
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.ptype) { S.ptype = +b.dataset.ptype; return render(); }
+  if (b.dataset.more) { S.more[b.dataset.more] = !S.more[b.dataset.more]; return render(); }
+  if (b.dataset.p) return openPlayer(b.dataset.p);
+});
+addEventListener('hashchange', () => { render(); scrollTo(0, 0); });
+boot();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
