@@ -1,0 +1,14 @@
+{
+  "name": "trading-bot",
+  "private": true,
+  "type": "module",
+  "description": "Systematic intraday options scanner and bot for SPY, QQQ, NVDA and large-cap tech, built on Alpaca market data, news and paper trading",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node src/bot.js",
+    "scan": "node src/bot.js --once",
+    "paper": "node src/bot.js --mode=paper",
+    "backtest": "node scripts/backtest.js",
+    "test": "node --test \"test/*.test.js\""
+  }
+}

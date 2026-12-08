@@ -1,0 +1,51 @@
+// A fake Alpaca for tests: one made-up session (NVDA breaks out of its opening range and climbs to
+// 101.6; SPY and QQQ drift up), option quotes priced with Black-Scholes at 50% IV, instant fills.
+import { bs, occ, yearsTo, parseOcc } from '../src/options.js';
+import { addDays, etTime } from '../src/time.js';
+import { DATE, OPEN, dailyBars, minuteBars, path } from './helpers.js';
+
+export function fakeAlpaca(clock) {
+  const today = {
+    NVDA: minuteBars([...path([[0, 100.1], [7, 100.35], [14, 100.15]]), ...path([[15, 100.5], [60, 101.6], [389, 101.6]])], { wick: 0.03, vol: (m) => (m >= 15 ? 3000 : 1500) }),
+    SPY: minuteBars(path([[0, 600], [389, 606]]), { wick: 0.01 }),
+    QQQ: minuteBars(path([[0, 500], [389, 505]]), { wick: 0.01 }),
+  };
+  const base = { NVDA: 100, SPY: 600, QQQ: 500 };
+  const done = (s) => today[s].filter((b) => b.t + 60000 <= clock.t);
+  const last = (s) => done(s).at(-1)?.c ?? base[s];
+  const weekdays = (a, b) => { const out = []; for (let d = a; d <= b; d = addDays(d, 1)) if (![0, 6].includes(new Date(d + 'T12:00Z').getUTCDay())) out.push({ date: d, open: '09:30', close: '16:00' }); return out; };
+  const quote = (sym) => {
+    const p = parseOcc(sym), S = last(p.root), mid = bs(S, p.strike, yearsTo(p.expiry, clock.t), 0.5, p.type).price, half = Math.max(0.01, mid * 0.02);
+    return { latestQuote: { bp: +(mid - half).toFixed(2), ap: +(mid + half).toFixed(2) }, greeks: { delta: bs(S, p.strike, yearsTo(p.expiry, clock.t), 0.5, p.type).delta }, impliedVolatility: 0.5 };
+  };
+  const orders = new Map(), log = [];
+  return {
+    log, orders,
+    account: async () => ({ equity: '200', options_buying_power: '200', daytrade_count: 0, options_trading_level: 2 }),
+    clock: async () => ({ timestamp: new Date(clock.t).toISOString(), is_open: true, next_open: new Date(clock.t + 864e5).toISOString() }),
+    calendar: async (a, b) => weekdays(a, b),
+    bars: async (syms, tf, start, end) => {
+      const out = {};
+      for (const s of syms) {
+        if (tf === '1Day') out[s] = dailyBars(base[s], base[s] / 50);
+        else if (start < OPEN) out[s] = weekdays(addDays(DATE, -20), addDays(DATE, -1)).flatMap((r) => minuteBars(Array(390).fill(base[s]), { vol: 1000 }).map((b) => ({ ...b, t: b.t - OPEN + etTime(r.date, '09:30') })));
+        else out[s] = done(s).filter((b) => b.t >= start && b.t <= end);
+      }
+      return out;
+    },
+    stockSnapshots: async (syms) => Object.fromEntries(syms.map((s) => [s, { latestTrade: { p: last(s) } }])),
+    news: async () => [],
+    optionContracts: async (q) => ['2026-12-09', '2026-12-11'].flatMap((e) => Array.from({ length: 11 }, (_, i) => ({ symbol: occ(q.underlying_symbols, e, q.type, 95 + i), expiration_date: e, open_interest: '5000' }))),
+    optionChain: async (u, q) => Object.fromEntries(Array.from({ length: 11 }, (_, i) => occ(u, q.expiration_date, q.type, 95 + i)).map((s) => [s, quote(s)])),
+    optionSnapshots: async (syms) => Object.fromEntries(syms.map((s) => [s, quote(s)])),
+    placeOrder: async (o) => {
+      const id = 'o' + (orders.size + 1), px = o.type === 'limit' ? +o.limit_price : quote(o.symbol).latestQuote.bp;
+      const r = { id, ...o, status: 'filled', filled_qty: o.qty, filled_avg_price: String(px), m: Math.floor((clock.t - OPEN) / 60000) };
+      orders.set(id, r); log.push(r);
+      return r;
+    },
+    order: async (id) => orders.get(id),
+    cancelOrder: async () => null,
+    positions: async () => [],
+  };
+}

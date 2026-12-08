@@ -1,0 +1,79 @@
+{
+  "mode": "alerts",
+  "watchlist": [
+    "SPY",
+    "QQQ",
+    "NVDA",
+    "AAPL",
+    "MSFT",
+    "AMZN",
+    "META",
+    "GOOGL",
+    "TSLA",
+    "AMD",
+    "AVGO"
+  ],
+  "marketSymbols": [
+    "SPY",
+    "QQQ"
+  ],
+  "indexSymbols": [
+    "SPY",
+    "QQQ"
+  ],
+  "feed": "iex",
+  "optionsFeed": "indicative",
+  "pollSeconds": 60,
+  "budget": {
+    "maxPremiumPerTrade": 100,
+    "maxContracts": 3,
+    "maxOpenPositions": 1,
+    "maxTradesPerDay": 2,
+    "dailyLossLimit": 40,
+    "maxConsecutiveLosses": 2,
+    "pdtGuard": true
+  },
+  "options": {
+    "minDte": 1,
+    "maxDte": 8,
+    "minDelta": 0.2,
+    "maxDelta": 0.6,
+    "targetDelta": 0.4,
+    "maxSpreadPct": 0.1,
+    "minOpenInterest": 100
+  },
+  "entryWindow": {
+    "start": "09:45",
+    "end": "15:00"
+  },
+  "strategy": {
+    "orMinutes": 15,
+    "orbUntil": "11:30",
+    "minScore": 60,
+    "rr": 2,
+    "minStopAtr": 0.1,
+    "maxStopAtr": 0.35,
+    "minRvol": 1.2,
+    "maxDayRangeAtr": 1.1,
+    "newsMin": 1.5,
+    "newsMaxAgeMin": 30,
+    "cooldownMin": 30,
+    "setups": {
+      "orb": true,
+      "vwap": true,
+      "news": true
+    },
+    "profileDays": 10
+  },
+  "exits": {
+    "breakevenAtR": 1,
+    "optionStopPct": 0.35,
+    "maxHoldMin": 120,
+    "minProgressR": 0.5,
+    "flatMinutesBeforeClose": 15
+  },
+  "backtest": {
+    "assumedSpreadPct": 0.06,
+    "ivOverRealized": 1.15
+  }
+}
