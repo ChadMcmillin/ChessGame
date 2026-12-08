@@ -41,17 +41,66 @@ It is separate from the sports apps in this repository and shares no code with t
 | `npm start` | Runs all day in **alerts** mode: no orders. It sends each trade plan and follows it on live option quotes, so every signal gets a result in `state/journal.csv`. |
 | `npm run paper` | Same, but places the orders in your Alpaca **paper** account (real quotes, fake money). |
 | `npm run backtest` | Replays the last 60 sessions minute by minute (`-- --days=120` for more). See below. |
+| `node src/bot.js --today --until=12:30` | Only today's session (waits for the open, exits after it); `--until` stops early at that ET time, leaving positions and state for the next run. The GitHub workflow uses these. |
 | `node src/bot.js --mode=live --confirm-live` | Real money. Also needs `ALPACA_LIVE=yes` in `.env` and keys from your live account. |
 
 Leave it running in a terminal from before the open (it waits for 9:30 by itself) until after the
 close. Everything it does is printed and saved in `state/bot.log`.
 
 **Phone alerts:** set `ALERT_WEBHOOK_URL` in `.env` to an [ntfy.sh](https://ntfy.sh) topic URL (install the
-ntfy app and subscribe to the same long, random topic name) or to a Discord channel webhook.
+ntfy app and subscribe to the same long, random topic name) or to a Discord channel webhook. On ntfy,
+trade alerts come as high priority, and a position the bot could not sell, or is no longer watching, as
+urgent. To run the bot without leaving a computer on, see the next section.
 
 **Emergency stop:** create an empty file named `STOP` in this folder and the bot opens no new
 trades, while still managing anything open. Delete it to resume. Ctrl-C stops the bot entirely: an
 open position stays open at Alpaca, and the bot picks it back up when restarted.
+
+## Run it from your phone (GitHub, free)
+
+The bot can run on GitHub's servers every trading day, with every alert going to your phone, so nothing
+of yours has to stay on. The workflow is `.github/workflows/trading-bot.yml`. One-time setup, about 15
+minutes in a phone browser:
+
+1. **Alerts.** Install the free **ntfy** app (App Store or Google Play). Tap **+**, make up a long random
+   topic name (for example `tb-` and 20 random letters and digits) and subscribe. Anyone who knows the
+   name can read the alerts, so don't use anything guessable. Your alert URL is `https://ntfy.sh/` and the name.
+2. **Alpaca keys.** At [alpaca.markets](https://alpaca.markets): Paper Trading → API Keys → Generate.
+   The secret is shown only once.
+3. **Hand them to GitHub.** On github.com (the browser, not the GitHub app, which can't do this), open
+   the repository → **Settings → Secrets and variables → Actions → New repository secret**, and add
+   `ALPACA_KEY_ID`, `ALPACA_SECRET_KEY` and `ALERT_WEBHOOK_URL`. Secrets are encrypted and never
+   shown in the logs.
+4. **The workflow must be on the repository's default branch**: GitHub only runs scheduled workflows
+   from there. It runs the bot from the branch named in the `TRADING_BOT_BRANCH` repository variable
+   (default `claude/vibrant-ramanujan-7mnwji`).
+5. **Test it.** **Actions → Trading bot → Run workflow**, task **screen**. Within about a minute your
+   phone should show "Screen test: would track …". If the run turns red, open it to see why; usually
+   it's a mistyped secret.
+
+From then on it starts by itself before every open. You get "Tracking …" at 9:32 (the options screen),
+an alert for every trade and exit, and "Day done" after the close. If "Tracking" hasn't arrived by
+about 9:40 on a trading day, check the Actions tab. Each run's page also shows the day's trades and
+the totals so far.
+
+**Alerts or paper:** it starts in alerts mode, with trade plans tracked on live quotes and no orders. To
+place orders in your Alpaca paper account, add a repository **variable** (the Variables tab on the same
+page) `BOT_MODE` = `paper`. Live trading is not run from GitHub.
+
+**Controls:** to pause, go to Actions → Trading bot → ⋯ → Disable workflow (enable it again to resume).
+To stop today's run, open it and press Cancel. You get a "Bot stopped" alert, and an open position stays at
+Alpaca until you close it there or the bot runs again.
+
+**Good to know:**
+- In a public repository anyone can read these run logs: trades, P&L and account equity (never the keys).
+- A GitHub job runs at most 6 hours, so each day is two jobs. The morning job stops at 12:30 ET and
+  the afternoon job carries on from the saved state. For about a minute between them nothing watches
+  an open position. The state moves between runs in the Actions cache.
+- GitHub sometimes starts scheduled runs late. That's why it starts 1–2 hours before the open, with a
+  backup start an hour later.
+- GitHub turns off scheduled workflows in a public repository after 60 days without a commit. It emails
+  you first; turn the workflow back on in the Actions tab.
+- Free in a public repository. A private one gets about 2,000 free minutes a month, and this uses about 10,000.
 
 ## How it decides
 
@@ -191,7 +240,8 @@ If a setup does not show a positive average R over a few months, turn it off in 
 - `src/screen.js`: the morning options screen.
 - `src/strategy.js`, `src/news.js`, `src/options.js`, `src/exits.js`, `src/risk.js`: the rules.
 - `src/alpaca.js`: the Alpaca API client.
-- `scripts/backtest.js`: the backtest.
+- `scripts/backtest.js`: the backtest. `scripts/summary.js`: today's trades and totals from the journal.
+- `../.github/workflows/trading-bot.yml`: the daily GitHub run.
 - `test/`: unit tests and a full simulated session against a fake Alpaca.
 - `state/` (not committed): `journal.csv` with one row per closed trade, `bot.log`, and saved state.
 

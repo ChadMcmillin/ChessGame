@@ -49,6 +49,10 @@ export function fakeAlpaca(clock) {
     },
     order: async (id) => orders.get(id),
     cancelOrder: async () => null,
-    positions: async () => [],
+    positions: async () => { // what the filled orders add up to
+      const q = {};
+      for (const o of log) q[o.symbol] = (q[o.symbol] || 0) + (o.side === 'buy' ? 1 : -1) * +o.filled_qty;
+      return Object.entries(q).filter(([, n]) => n > 0).map(([symbol, n]) => ({ symbol, qty: String(n), asset_class: 'us_option' }));
+    },
   };
 }

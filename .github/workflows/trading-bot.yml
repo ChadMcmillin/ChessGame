@@ -1,0 +1,140 @@
+# Runs the trading bot (the trading-bot folder) on GitHub's servers every weekday market session, so
+# nothing of yours has to stay on; trade alerts go to your phone through ALERT_WEBHOOK_URL.
+# Setup and controls: see "Run it from your phone" in trading-bot/README.md.
+#
+# A GitHub job can run for 6 hours at most and a session lasts 6.5, so each day is two jobs. The morning
+# job stops at 12:30 ET; the afternoon job carries on from the saved state until the close. The state
+# (open positions, trades, daily P&L, the trade journal) is kept between runs in the Actions cache.
+name: Trading bot
+
+on:
+  schedule:
+    - cron: '17 12 * * 1-5' # 7:17 am ET in winter, 8:17 am in summer; the bot waits for the 9:30 open
+    - cron: '17 13 * * 1-5' # backup in case GitHub skips the first; it queues behind it and finds nothing left to do
+  workflow_dispatch:
+    inputs:
+      task:
+        description: 'run = trade today (waits for the open); screen = 1-minute test of your keys and phone alerts'
+        type: choice
+        options: [run, screen]
+        default: run
+      mode:
+        description: 'alerts = no orders; paper = orders in your Alpaca paper account. "default" uses the BOT_MODE variable (alerts if unset).'
+        type: choice
+        options: [default, alerts, paper]
+        default: default
+
+# One trading run at a time: a second one waits for the first to finish. Screen tests have their own lane.
+concurrency:
+  group: trading-bot-${{ inputs.task == 'screen' && 'screen' || 'run' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  BOT_BRANCH: ${{ vars.TRADING_BOT_BRANCH || 'claude/vibrant-ramanujan-7mnwji' }}
+  MODE: ${{ (inputs.mode != 'default' && inputs.mode) || vars.BOT_MODE || 'alerts' }}
+
+jobs:
+  screen:
+    if: inputs.task == 'screen'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.BOT_BRANCH }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Options screen and one test alert
+        working-directory: trading-bot
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+        run: |
+          if [ -z "$ALPACA_KEY_ID" ] || [ -z "$ALPACA_SECRET_KEY" ]; then echo "::error::Add the ALPACA_KEY_ID and ALPACA_SECRET_KEY secrets first (Settings > Secrets and variables > Actions)."; exit 1; fi
+          if [ -z "$ALERT_WEBHOOK_URL" ]; then echo "::warning::No ALERT_WEBHOOK_URL secret, so no alert goes to your phone."; fi
+          node src/bot.js --screen
+
+  morning:
+    if: inputs.task != 'screen'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.BOT_BRANCH }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Restore the saved state
+        uses: actions/cache/restore@v4
+        with:
+          path: trading-bot/state
+          key: trading-bot-state-${{ github.run_id }}
+          restore-keys: trading-bot-state-
+      - name: Trade until 12:30 ET
+        working-directory: trading-bot
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+        run: |
+          case "$MODE" in alerts|paper) ;; *) echo "::error::BOT_MODE must be alerts or paper, not '$MODE'. Live trading is not run from GitHub."; exit 1;; esac
+          if [ -z "$ALPACA_KEY_ID" ] || [ -z "$ALPACA_SECRET_KEY" ]; then echo "::error::Add the ALPACA_KEY_ID and ALPACA_SECRET_KEY secrets first (Settings > Secrets and variables > Actions)."; exit 1; fi
+          node src/bot.js --mode="$MODE" --today --until=12:30
+      - name: Leave the log out of the saved state (it is in this run's output)
+        if: always()
+        run: rm -f trading-bot/state/bot.log
+      - name: Save the state
+        if: always()
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: trading-bot/state
+          key: trading-bot-state-${{ github.run_id }}-${{ github.run_attempt }}-morning
+
+  afternoon:
+    needs: morning
+    if: ${{ !cancelled() && inputs.task != 'screen' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.BOT_BRANCH }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Restore the morning's state
+        uses: actions/cache/restore@v4
+        with:
+          path: trading-bot/state
+          key: trading-bot-state-${{ github.run_id }}
+          restore-keys: trading-bot-state-
+      - name: Trade until the close
+        working-directory: trading-bot
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+        run: |
+          case "$MODE" in alerts|paper) ;; *) echo "::error::BOT_MODE must be alerts or paper, not '$MODE'."; exit 1;; esac
+          node src/bot.js --mode="$MODE" --today
+      - name: Today's trades
+        if: always()
+        working-directory: trading-bot
+        run: node scripts/summary.js >> "$GITHUB_STEP_SUMMARY"
+      - name: Leave the log out of the saved state (it is in this run's output)
+        if: always()
+        run: rm -f trading-bot/state/bot.log
+      - name: Save the state
+        if: always()
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: trading-bot/state
+          key: trading-bot-state-${{ github.run_id }}-${{ github.run_attempt }}-afternoon

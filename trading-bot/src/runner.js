@@ -141,12 +141,12 @@ export function createBot({
   async function screenStep(ctx, m) {
     const prices = await stockPrices(cfg.candidates, ctx.day, m), ratings = await runScreen(ctx.date, m, ctx.day.stat, prices);
     if (ratings.filter((r) => r.error).length <= ratings.length / 2) {
-      const keep = tracked(ratings, cfg.screen), first = ctx.screenedAt == null;
+      const keep = tracked(ratings, cfg.screen);
       ctx.day.symbols = keep; ctx.screenedAt = m; ctx.screenRetryAt = null;
       log(`Options screen at ${clockText(m + 1)}:`);
       for (const l of screenLines(ratings, cfg)) log('  ' + l);
-      const changed = first || keep.join() !== (ctx.lastKeep || []).join();
-      ctx.lastKeep = keep;
+      const changed = keep.join() !== ctx.st?.tracked?.join(); // kept in the saved state, so a restart doesn't repeat it
+      if (ctx.st) ctx.st.tracked = keep;
       if (changed) {
         const skipped = ratings.filter((r) => !keep.includes(r.symbol)).map((r) => `${r.symbol} (${r.why || 'over maxSymbols'})`);
         await notify(`Tracking ${keep.length ? keep.join(', ') : 'nothing'}`, `Options that move enough for a $${cfg.budget.maxPremiumPerTrade} trade.${skipped.length ? ' Skipped: ' + skipped.join('; ') + '.' : ''}`);
@@ -324,7 +324,9 @@ export function createBot({
     log(`${clockText(m + 1)} · market ${mk > 0 ? 'up' : mk < 0 ? 'down' : 'mixed'} · open: ${open || 'none'} · today ${money(ctx.st.pnl)} · setups forming: ${top || 'none'}`);
   }
 
-  async function session(date, row, { once = false } = {}) {
+  // One trading session. With stopAt (a timestamp before the close) it stops there without the end-of-day
+  // messages, leaving any position open and the state saved, so a later process can carry on.
+  async function session(date, row, { once = false, stopAt = Infinity } = {}) {
     log(`Loading ${date}: price history, volume profiles, today's bars and news for ${syms.length} symbols…`);
     const ctx = await prepareDay(date, row, now());
     ctx.st = loadState(date);
@@ -333,10 +335,15 @@ export function createBot({
     log(`Candidates: ${cfg.candidates.join(', ')} (${mode}).${cfg.screen.enabled ? ' The options screen picks which to track at 9:32 (after the first minute of trading).' : ''} Limits: ${money(cfg.budget.maxPremiumPerTrade)} a trade, ${cfg.budget.maxTradesPerDay} trades a day, done for the day at -${money(cfg.budget.dailyLossLimit)}.`);
     for (;;) {
       if (Math.floor((now() - ctx.day.openMs) / 60000) >= ctx.day.closeMin) break;
+      if (now() >= stopAt) {
+        saveState(ctx.st);
+        log(`Stopping at ${stamp(now())} as asked; the next run carries on from the saved state.${ctx.st.open.length ? ` Open: ${ctx.st.open.map((p) => p.contract).join(', ')}.` : ''}`);
+        return ctx;
+      }
       try { await tick(ctx); } catch (e) { log(`check failed: ${e.message}`); }
       const step = Math.max(60, cfg.pollSeconds) * 1000;
       const next = ctx.day.openMs + (Math.floor((now() - ctx.day.openMs) / step) + 1) * step + 6000; // just after each minute bar closes
-      await wait(Math.max(1000, next - now()));
+      await wait(Math.max(1000, Math.min(next, stopAt) - now()));
     }
     if (ctx.st.open.length) await notify('Still open at the close', ctx.st.open.map((p) => p.contract).join(', '));
     await notify(`Day done: ${money(ctx.st.pnl)}`, `${ctx.st.closed.length} trade(s)${ctx.st.closed.length ? ': ' + ctx.st.closed.map((x) => `${x.symbol} ${money(x.pnl)} (${x.reason})`).join('; ') : ''}.`);
@@ -399,7 +406,9 @@ export function createBot({
     return ctx;
   }
 
-  async function run({ once = false } = {}) {
+  // today: handle only today's session (wait for it if it hasn't started) and then return.
+  // until: 'HH:MM' ET, stop today's session at that time (see session).
+  async function run({ once = false, today = false, until = null } = {}) {
     const a = await getAccount(true);
     if (a) {
       const lvl = a.options_trading_level ?? a.options_approved_level;
@@ -408,15 +417,18 @@ export function createBot({
     }
     let lastDate = null;
     for (;;) {
-      const clock = await api.clock(), t = Date.parse(clock.timestamp);
+      const clock = await api.clock(), t = Date.parse(clock.timestamp), d = et(t).date;
+      const stopAt = until ? etTime(d, until) : Infinity;
+      if (!once && today && t >= stopAt) { log(`It is past ${until} ET, the time this run was asked to stop. Nothing to do.`); return null; }
       if (clock.is_open) {
-        const date = et(t).date, [row] = await api.calendar(date, date);
+        const date = d, [row] = await api.calendar(date, date);
         if (once) return scanNow(date, row);
-        if (date !== lastDate) { lastDate = date; await session(date, row); continue; }
+        if (date !== lastDate) { lastDate = date; const ctx = await session(date, row, { stopAt }); if (today) return ctx; continue; }
         await wait(60000);
         continue;
       }
       if (once) return scanLast();
+      if (today && et(Date.parse(clock.next_open)).date !== d) { log(`No trading session left today. Next open ${stamp(Date.parse(clock.next_open))}.`); return null; }
       const ms = Date.parse(clock.next_open) - t;
       log(`Market closed. Next open ${stamp(Date.parse(clock.next_open))}.`);
       await wait(ms > 31 * 60000 ? 30 * 60000 : Math.max(ms + 2000, 2000));

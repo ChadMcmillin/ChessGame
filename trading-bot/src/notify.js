@@ -15,20 +15,30 @@ export function makeLog({ quiet = false } = {}) {
   };
 }
 
+// How loudly the phone should ring (ntfy priorities): trades are high; a position that may need you
+// (not sold, or no longer watched) is urgent, the loudest; routine news is default.
+export function priority(title) {
+  if (/^(Could not sell|Partly sold|Still open at the close|Bot stopped)/.test(title)) return 'urgent';
+  if (/^(BUYING|SIGNAL|SOLD|EXIT|Filled|Order failed)/.test(title)) return 'high';
+  return 'default';
+}
+
+// The returned function resolves true when the alert was delivered, false when sending failed, null with no URL.
 export function makeNotifier(url, log) {
   return async (title, body = '') => {
     log(`ALERT ${title}${body ? '\n    ' + body.split('\n').join('\n    ') : ''}`);
-    if (!url) return;
+    if (!url) return null;
     try {
       const host = new URL(url).hostname;
       const req = /discord/.test(host)
         ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ content: `**${title}**\n${body}`.slice(0, 1990) }) }
         : /ntfy/.test(host)
-          ? { headers: { Title: title.replace(/[^\x20-\x7e]/g, '') }, body }
+          ? { headers: { Title: title.replace(/[^\x20-\x7e]/g, ''), Priority: priority(title) }, body }
           : { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: `${title}\n${body}` }) };
       const r = await fetch(url, { method: 'POST', signal: AbortSignal.timeout(10000), ...req });
       if (!r.ok) log(`alert webhook answered ${r.status}`);
-    } catch (e) { log(`alert webhook failed: ${e.message}`); }
+      return r.ok;
+    } catch (e) { log(`alert webhook failed: ${e.message}`); return false; }
   };
 }
 
