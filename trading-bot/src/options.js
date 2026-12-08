@@ -1,5 +1,5 @@
 // Option contracts: OCC symbols, Black-Scholes pricing, and picking a contract that fits the budget.
-import { etTime } from './time.js';
+import { etTime, sinceOpen } from './time.js';
 
 // OCC symbol, as Alpaca uses it: root + YYMMDD + C/P + strike x 1000 padded to 8 digits.
 export function occ(root, expiry, type, strike) {
@@ -73,6 +73,19 @@ export function normChain(snapshots, contracts = []) {
 export function pickExpiry(expiries, today, minDte, maxDte) {
   const day = (d) => Math.round((Date.parse(d) - Date.parse(today)) / 864e5);
   return [...new Set(expiries)].filter((e) => day(e) >= minDte && day(e) <= maxDte).sort()[0] || null;
+}
+
+// Expiry range for a signal at minute m. Symbols in options.sameDay.symbols (SPY and QQQ list contracts
+// for every weekday) may use today's expiry (0DTE) until sameDay.lastEntry; everything else, and those
+// later in the day, start at minDte.
+export function expiryWindow(o, symbol, m) {
+  const sd = o.sameDay, same = !!sd?.symbols?.includes(symbol) && m <= sinceOpen(sd.lastEntry);
+  return { minDte: same ? 0 : o.minDte, maxDte: o.maxDte, sameDay: same };
+}
+
+// Extra exit rules for a contract that expires today: out by sameDay.exitBy, and a shorter leash.
+export function sameDayRules(o, expiry, today) {
+  return expiry === today && o.sameDay ? { exitBy: sinceOpen(o.sameDay.exitBy), maxHoldMin: o.sameDay.maxHoldMin, sameDay: true } : {};
 }
 
 // Choose the contract to buy for a signal: calls for up moves, puts for down moves; liquid (tight

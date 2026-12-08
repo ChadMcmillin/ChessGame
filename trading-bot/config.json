@@ -36,6 +36,15 @@
   "options": {
     "minDte": 1,
     "maxDte": 8,
+    "sameDay": {
+      "symbols": [
+        "SPY",
+        "QQQ"
+      ],
+      "lastEntry": "13:30",
+      "exitBy": "15:00",
+      "maxHoldMin": 60
+    },
     "minDelta": 0.2,
     "maxDelta": 0.6,
     "targetDelta": 0.4,

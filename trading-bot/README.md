@@ -69,8 +69,9 @@ Each signal gets a **stop** sized from the stock's daily ATR (0.10–0.35 ATR aw
 heavy, the news agrees, or the stock is stronger than SPY. It only acts at 60 or more (`minScore`).
 The score ranks signals; it is not a win probability.
 
-**Contract**, in `src/options.js`: a call or put that expires at least 1 day out, so never on the day
-it is bought (`minDte`). It picks the nearest such expiry, a delta between 0.20 and 0.60 (closest to 0.40),
+**Contract**, in `src/options.js`: a call or put with the nearest allowed expiry. For SPY and QQQ that is
+**the same day (0DTE)** until 1:30 pm (see below); for everything else, and for SPY and QQQ after 1:30,
+it is at least 1 day out (`minDte`). It then picks a delta between 0.20 and 0.60 (closest to 0.40),
 a bid-ask spread under 10%, and at least 100 open interest. One contract at the mid price has to cost no more than
 `maxPremiumPerTrade` ($100 by default). Buys are limit orders at the mid. Unfilled orders are
 cancelled after 45 seconds, never chased.
@@ -81,10 +82,27 @@ cancelled after 45 seconds, never chased.
 - **Breakeven:** once the trade is 1R ahead, the stop moves to the entry price.
 - **Target:** the stock reaches the target.
 - **Option stop:** the option has lost 35%.
-- **No follow-through:** after 2 hours the trade still isn't half a stop's distance ahead.
+- **No follow-through:** after 2 hours (1 hour for a same-day contract) the trade still isn't half a
+  stop's distance ahead.
+- **Same-day cutoff:** a contract expiring today is sold by 3:00 pm.
 - **Close:** at 3:45 pm (15 minutes before an early close) everything is closed.
 
 Sells are limit orders at the bid, re-tried, with a market order as the last resort.
+
+**Same-day (0DTE) options**, in `config.json` → `options.sameDay`. SPY and QQQ list contracts that
+expire every weekday, so the bot buys today's expiry for their signals:
+
+| Setting | Default | Why |
+| --- | --- | --- |
+| `symbols` | SPY, QQQ | Only names with an expiry every weekday and very tight spreads |
+| `lastEntry` | 13:30 | After this, SPY and QQQ use next-day contracts; same-day ones lose value fastest in the afternoon |
+| `exitBy` | 15:00 | Sold well before the close, and before brokers start closing expiring positions themselves |
+| `maxHoldMin` | 60 | A same-day contract that isn't working is cut after an hour |
+
+A same-day contract costs much less than one expiring tomorrow, which is what lets a $100 trade
+buy a near-the-money SPY or QQQ contract. It also moves much more for each dollar the stock moves,
+both ways. It can lose half its value in minutes and be worth nothing at the close, and the 35%
+option stop will trigger more often. To turn same-day contracts off, set `"symbols": []`.
 
 **Limits**, in `config.json` → `budget`, checked before every trade:
 
@@ -111,7 +129,7 @@ known then. It prints results per setup and per symbol and writes every trade to
   the stop and the target, it assumes the stop was hit first. `Stock+` and `Avg R` are real results
   from real prices.
 - **Modeled:** the option side. The free plan has no historical option quotes, so each contract is
-  priced with Black-Scholes. The stock's recent volatility × 1.15 stands in for implied volatility,
+  priced with Black-Scholes, same-day contracts included (each trade is marked `sameDay` in the output). The stock's recent volatility × 1.15 stands in for implied volatility,
   and every trade pays a 6% spread. Treat the dollar columns as a rough guide only.
 
 If a setup does not show a positive average R over a few months, turn it off in `config.json`

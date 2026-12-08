@@ -4,7 +4,9 @@
 //   target       stock reaches entry + rr x risk
 //   option stop  the option has lost optionStopPct of what was paid (theta or an IV drop)
 //   end of day   flat 15 minutes before the close: no overnight holds
-//   no follow-through   after maxHoldMin, a trade that never got minProgressR ahead is closed
+//   same-day expiry   a contract expiring today is sold by options.sameDay.exitBy (pos.exitBy)
+//   no follow-through   after maxHoldMin (shorter for same-day contracts), a trade that never got
+//                minProgressR ahead is closed
 
 export function openPos(cand, fill, m, extra = {}) {
   const { dir, R } = cand;
@@ -19,8 +21,10 @@ export function checkExit(pos, q, ex) {
   if ((q.price - pos.stop) * dir <= 0) return { exit: pos.be ? 'breakeven stop' : 'stop', moved };
   if ((q.price - pos.target) * dir >= 0) return { exit: 'target', moved };
   if (q.optMid != null && pos.optEntry > 0 && q.optMid <= pos.optEntry * (1 - ex.optionStopPct)) return { exit: `option down ${Math.round(ex.optionStopPct * 100)}%`, moved };
-  if (q.m >= q.closeMin - ex.flatMinutesBeforeClose) return { exit: 'end of day', moved };
-  if (q.m - pos.m0 >= ex.maxHoldMin && moveR < ex.minProgressR) return { exit: 'no follow-through', moved };
+  const eod = q.closeMin - ex.flatMinutesBeforeClose;
+  if (pos.exitBy != null && pos.exitBy < eod && q.m >= pos.exitBy) return { exit: 'same-day expiry cutoff', moved };
+  if (q.m >= eod) return { exit: 'end of day', moved };
+  if (q.m - pos.m0 >= (pos.maxHoldMin ?? ex.maxHoldMin) && moveR < ex.minProgressR) return { exit: 'no follow-through', moved };
   return { exit: null, moved };
 }
 

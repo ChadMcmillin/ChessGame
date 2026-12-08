@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as O from '../src/options.js';
+import { readFileSync } from 'node:fs';
 import { etTime } from '../src/time.js';
 
 test('OCC symbols round-trip', () => {
@@ -63,4 +64,16 @@ test('chain snapshots are flattened with open interest', () => {
   const sym = 'NVDA261211C00184000';
   const rows = O.normChain({ [sym]: { latestQuote: { bp: 0.9, ap: 0.94 }, greeks: { delta: 0.38 }, impliedVolatility: 0.51 } }, [{ symbol: sym, open_interest: '2500' }]);
   assert.deepEqual(rows[0], { symbol: sym, root: 'NVDA', expiry: '2026-12-11', type: 'call', strike: 184, bid: 0.9, ask: 0.94, delta: 0.38, iv: 0.51, oi: 2500 });
+});
+
+test('same-day (0DTE) expiries: SPY and QQQ until 13:30, then next day; never for single stocks', () => {
+  const o = JSON.parse(readFileSync(new URL('../config.json', import.meta.url), 'utf8')).options;
+  assert.deepEqual(O.expiryWindow(o, 'SPY', 60), { minDte: 0, maxDte: 8, sameDay: true });
+  assert.equal(O.expiryWindow(o, 'QQQ', 240).minDte, 0); // 13:30
+  assert.equal(O.expiryWindow(o, 'SPY', 241).minDte, 1);
+  assert.equal(O.expiryWindow(o, 'NVDA', 60).minDte, 1);
+  assert.equal(O.pickExpiry(['2026-12-08', '2026-12-09'], '2026-12-08', 0, 8), '2026-12-08');
+  assert.deepEqual(O.sameDayRules(o, '2026-12-08', '2026-12-08'), { exitBy: 330, maxHoldMin: 60, sameDay: true });
+  assert.deepEqual(O.sameDayRules(o, '2026-12-09', '2026-12-08'), {});
+  assert.deepEqual(O.expiryWindow({ ...o, sameDay: { ...o.sameDay, symbols: [] } }, 'SPY', 60).minDte, 1); // turned off
 });

@@ -1,5 +1,6 @@
 // A whole simulated session against a fake Alpaca, on a fake clock: the bot should spot NVDA's
-// opening-range breakout, buy an affordable call, and sell it when NVDA reaches the target.
+// opening-range breakout, buy an affordable next-day call, and sell it when NVDA reaches the target;
+// then take SPY's VWAP pullback with a same-day (0DTE) call and sell that at its target.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
@@ -23,28 +24,33 @@ async function runDay(mode) {
   return { api, trades, alerts, ctx };
 }
 
-test('paper mode: buys a call on the breakout and sells it at the target', async () => {
+test('paper mode: NVDA breakout with a next-day call, then SPY with a same-day call', async () => {
   const { api, trades, alerts, ctx } = await runDay('paper');
-  assert.equal(trades.length, 1, alerts.join('\n'));
+  assert.equal(trades.length, 2, alerts.join('\n'));
   const t = trades[0];
   assert.equal(t.symbol, 'NVDA'); assert.equal(t.setup, 'orb'); assert.equal(t.dir, 'call'); assert.equal(t.reason, 'target');
-  assert.match(t.contract, /^NVDA261209C/); // next-day expiry: never one that expires the day it is bought
+  assert.match(t.contract, /^NVDA261209C/); // NVDA is not on the same-day list: today's expiry is skipped
   assert.ok(t.optEntry * 100 * t.qty <= 100, 'within the $100 per-trade limit');
   assert.ok(t.pnl > 0);
   const [buy, sell] = api.log;
-  assert.equal(api.log.length, 2);
+  assert.equal(api.log.length, 4);
   assert.deepEqual([buy.side, buy.type, buy.time_in_force, buy.symbol], ['buy', 'limit', 'day', t.contract]);
   assert.equal(buy.m, 16); // decided right after the 9:45 bar closed
   assert.deepEqual([sell.side, sell.type, sell.qty], ['sell', 'limit', buy.qty]);
+  const s = trades[1];
+  assert.equal(s.symbol, 'SPY'); assert.equal(s.setup, 'vwap');
+  assert.match(s.contract, /^SPY261208C/); // same-day expiry, bought before 13:30
+  assert.ok(s.optEntry * 100 * s.qty <= 100);
+  assert.ok(api.log[3].m < 330, 'sold before the 15:00 same-day cutoff');
   assert.equal(ctx.st.open.length, 0);
-  assert.equal(ctx.st.pnl, t.pnl);
-  assert.ok(alerts.some((a) => /^BUYING NVDA CALL/.test(a)) && alerts.some((a) => /^Day done/.test(a)));
+  assert.equal(ctx.st.pnl, Math.round((t.pnl + s.pnl) * 100) / 100);
+  assert.ok(alerts.some((a) => /^BUYING NVDA CALL/.test(a)) && alerts.some((a) => /^BUYING SPY CALL \d+ 0DTE/.test(a)) && alerts.some((a) => /^Day done/.test(a)));
 });
 
 test('alerts mode: same signal, no orders, the trade is tracked on quotes', async () => {
   const { api, trades, alerts } = await runDay('alerts');
   assert.equal(api.log.length, 0);
-  assert.equal(trades.length, 1);
+  assert.equal(trades.length, 2);
   assert.equal(trades[0].mode, 'alerts'); assert.equal(trades[0].reason, 'target');
   assert.ok(alerts.some((a) => /^SIGNAL NVDA CALL/.test(a)) && alerts.some((a) => /^EXIT /.test(a)));
 });

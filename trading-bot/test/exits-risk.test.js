@@ -25,6 +25,15 @@ test('exits: stop, target, breakeven, option stop, end of day, no follow-through
   assert.equal(checkExit(put, q(677.9), ex).exit, 'target');
 });
 
+test('same-day contracts: out by the cutoff, and a shorter leash', () => {
+  const q = (price, m, closeMin = 390) => ({ price, optMid: 1, m, closeMin });
+  const p = () => ({ ...pos(), exitBy: 330, maxHoldMin: 60 });
+  assert.equal(checkExit(p(), q(100.3, 329), ex).exit, null);
+  assert.equal(checkExit(p(), q(100.3, 330), ex).exit, 'same-day expiry cutoff');
+  assert.equal(checkExit(p(), q(100.1, 80), ex).exit, 'no follow-through'); // 60 minutes, not 120
+  assert.equal(checkExit(p(), q(100.1, 195, 210), ex).exit, 'end of day'); // half day: the earlier exit wins
+});
+
 test('backtest bars: the stop wins when a bar spans both levels, and gaps fill at the open', () => {
   const q = { m: 30, closeMin: 390 };
   assert.deepEqual(checkBar(pos(), { o: 100, h: 101.2, l: 99.4, c: 100.5 }, q, ex), { exit: 'stop', price: 99.5 });

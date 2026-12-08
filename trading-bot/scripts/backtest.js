@@ -16,7 +16,7 @@ import { loadConfig, loadEnv } from '../src/config.js';
 import { Alpaca } from '../src/alpaca.js';
 import { Day } from '../src/strategy.js';
 import { byDay, dailyBefore, mergeNews, prepNews, profilesFor, sessionLen, tagDaily } from '../src/data.js';
-import { bs, occ, pickContract } from '../src/options.js';
+import { bs, expiryWindow, occ, pickContract, sameDayRules } from '../src/options.js';
 import { checkBar, openPos } from '../src/exits.js';
 import { entryBlock, newDay, recordClose } from '../src/risk.js';
 import { addDays, clockText, et, etTime } from '../src/time.js';
@@ -66,7 +66,8 @@ console.log(`\rLoaded ${news.length} headlines.${' '.repeat(40)}`);
 // ---------- option model ----------
 const isIndex = (s) => (cfg.indexSymbols || []).includes(s);
 const sessionDates = finished.map((r) => r.date);
-function modelExpiry(sym, date) {
+function modelExpiry(sym, date, m) {
+  if (expiryWindow(cfg.options, sym, m).minDte === 0) return date; // same-day (0DTE) symbols list every weekday
   const min = addDays(date, cfg.options.minDte);
   if (isIndex(sym)) { // daily expiries
     const next = sessionDates.find((d) => d >= min);
@@ -112,7 +113,7 @@ for (let i = 0; i < tests.length; i++) {
         if (!r.exit && last) r = { exit: 'end of day', price: b.c };
         if (r.exit) {
           const optExit = mark(r.price) * (1 - half), pnl = Math.round((optExit - pos.optEntry) * 100 * pos.qty * 100) / 100;
-          const tr = { date, symbol: pos.symbol, setup: pos.setup, dir: pos.dir, score: pos.score, in: clockText(pos.m0), out: clockText(m + 1), reason: r.exit, stockEntry: pos.entry, stockExit: r.price, R: ((r.price - pos.entry) * pos.dir) / pos.R, contract: pos.k.symbol, qty: pos.qty, optEntry: pos.optEntry, optExit, pnl };
+          const tr = { date, symbol: pos.symbol, setup: pos.setup, sameDay: !!pos.sameDay, dir: pos.dir, score: pos.score, in: clockText(pos.m0), out: clockText(m + 1), reason: r.exit, stockEntry: pos.entry, stockExit: r.price, R: ((r.price - pos.entry) * pos.dir) / pos.R, contract: pos.k.symbol, qty: pos.qty, optEntry: pos.optEntry, optExit, pnl };
           trades.push(tr); recordClose(st, tr); st.open = []; pos = null;
         }
       }
@@ -125,10 +126,10 @@ for (let i = 0; i < tests.length; i++) {
     for (const c of cands.slice(0, 3)) {
       const nb = barAt[c.symbol].get(m + 1);
       if (!nb) continue;
-      const sigma = Math.max(0.12, (c.rv || 0.3) * cfg.backtest.ivOverRealized), expiry = modelExpiry(c.symbol, date);
+      const sigma = Math.max(0.12, (c.rv || 0.3) * cfg.backtest.ivOverRealized), expiry = modelExpiry(c.symbol, date, m);
       const p = pickContract({ dir: c.dir, spot: nb.o, chain: modelChain(c.symbol, c.dir, nb.o, expiry, day.tOf(m + 1), sigma), maxPremium: B.maxPremiumPerTrade, maxContracts: B.maxContracts, o: cfg.options });
       if (p.none) continue;
-      pos = openPos(c, nb.o, m + 1, { k: p.contract, qty: p.qty, optEntry: p.contract.ask, sigma, score: c.score });
+      pos = openPos(c, nb.o, m + 1, { k: p.contract, qty: p.qty, optEntry: p.contract.ask, sigma, score: c.score, ...sameDayRules(cfg.options, expiry, date) });
       st.trades++; st.open = [pos];
       break;
     }

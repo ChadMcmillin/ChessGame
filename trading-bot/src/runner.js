@@ -6,7 +6,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { Day } from './strategy.js';
 import { byDay, dailyBefore, mergeNews, prepNews, profilesFor, sessionLen, tagDaily } from './data.js';
-import { normChain, pickContract, pickExpiry, valueAt } from './options.js';
+import { expiryWindow, normChain, parseOcc, pickContract, pickExpiry, sameDayRules, valueAt } from './options.js';
 import { checkExit, openPos } from './exits.js';
 import { entryBlock, newDay, recordClose } from './risk.js';
 import { journal as writeJournal, stamp } from './notify.js';
@@ -33,8 +33,13 @@ export function createBot({
     try { s = JSON.parse(readFileSync(stateUrl, 'utf8')); } catch {}
     if (s?.date === date) return s;
     const st = newDay(date);
-    // A position left over from an earlier day (an exit that failed): close it at the first check unless it is working.
-    if (s?.open?.length) st.open = s.open.map((p) => ({ ...p, m0: -10000, carried: true }));
+    // A position left over from an earlier day (an exit that failed): close it at the first check unless it
+    // is working. A contract that has already expired cannot be managed any more.
+    for (const p of s?.open || []) {
+      const exp = parseOcc(p.contract)?.expiry;
+      if (exp && exp < date) log(`${p.contract} expired on ${exp} while still in the bot's book: check it in Alpaca`);
+      else st.open.push({ ...p, m0: -10000, carried: true });
+    }
     return st;
   }
   function saveState(st) { mkdirSync(stateDir, { recursive: true }); writeFileSync(stateUrl, JSON.stringify(st, null, 1)); }
@@ -94,12 +99,13 @@ export function createBot({
 
   async function chooseContract(ctx, c) {
     const O = cfg.options, type = c.dir > 0 ? 'call' : 'put', lo = (c.price * 0.9).toFixed(2), hi = (c.price * 1.1).toFixed(2);
+    const w = expiryWindow(O, c.symbol, c.m);
     const contracts = await api.optionContracts({
       underlying_symbols: c.symbol, status: 'active', type, strike_price_gte: lo, strike_price_lte: hi,
-      expiration_date_gte: addDays(ctx.date, O.minDte), expiration_date_lte: addDays(ctx.date, O.maxDte),
+      expiration_date_gte: addDays(ctx.date, w.minDte), expiration_date_lte: addDays(ctx.date, w.maxDte),
     });
-    const exp = pickExpiry(contracts.map((k) => k.expiration_date), ctx.date, O.minDte, O.maxDte);
-    if (!exp) return { none: `no ${type}s listed ${O.minDte}-${O.maxDte} days out` };
+    const exp = pickExpiry(contracts.map((k) => k.expiration_date), ctx.date, w.minDte, w.maxDte);
+    if (!exp) return { none: `no ${type}s listed ${w.minDte}-${w.maxDte} days out` };
     const snaps = await api.optionChain(c.symbol, { feed: cfg.optionsFeed, type, expiration_date: exp, strike_price_gte: lo, strike_price_lte: hi });
     const chain = normChain(snaps, contracts.filter((k) => k.expiration_date === exp));
     const acct = trading ? await getAccount() : null;
@@ -160,17 +166,19 @@ export function createBot({
     let pick;
     try { pick = await chooseContract(ctx, c); } catch (e) { log(`${describe(c)}: option chain failed: ${e.message}`); return false; }
     if (pick.none) { log(`${describe(c)}: no trade, ${pick.none}`); return false; }
-    const k = pick.contract, t = now();
-    const up = valueAt(k, c.target, t, 60, c.price), down = valueAt(k, c.stop, t, 30, c.price);
+    const k = pick.contract, t = now(), sd = sameDayRules(cfg.options, k.expiry, ctx.date);
+    const outBy = Math.min(ctx.day.closeMin - cfg.exits.flatMinutesBeforeClose, sd.exitBy ?? Infinity);
+    const up = valueAt(k, c.target, t, sd.sameDay ? 30 : 60, c.price), down = valueAt(k, c.stop, t, sd.sameDay ? 15 : 30, c.price);
     const plan = [
       `${SETUP_NAMES[c.setup]}, score ${c.score}/100: ${c.reasons.join('; ')}.`,
-      `Stock ${c.price.toFixed(2)} · stop ${c.stop.toFixed(2)} · target ${c.target.toFixed(2)} · out by ${clockText(ctx.day.closeMin - cfg.exits.flatMinutesBeforeClose)} ET at the latest.`,
-      `${pick.qty} × ${k.symbol} (${k.type} ${k.strike}, expires ${k.expiry}, delta ${k.absDelta.toFixed(2)}, bid ${k.bid.toFixed(2)} / ask ${k.ask.toFixed(2)}) limit ${pick.limit.toFixed(2)} = ${money(pick.cost)}.`,
+      `Stock ${c.price.toFixed(2)} · stop ${c.stop.toFixed(2)} · target ${c.target.toFixed(2)} · out by ${clockText(outBy)} ET at the latest.`,
+      `${pick.qty} × ${k.symbol} (${k.type} ${k.strike}, expires ${sd.sameDay ? 'TODAY' : k.expiry}, delta ${k.absDelta.toFixed(2)}, bid ${k.bid.toFixed(2)} / ask ${k.ask.toFixed(2)}) limit ${pick.limit.toFixed(2)} = ${money(pick.cost)}.`,
+      ...(sd.sameDay ? [`Same-day contract: it loses value fast and can be worth nothing by the close. Cut after ${sd.maxHoldMin} minutes if it is not working.`] : []),
       up != null && down != null
         ? `Estimate: at the target ≈ ${money(up * 100 * pick.qty)} (${pct(up / pick.limit - 1)}); at the stop ≈ ${money(down * 100 * pick.qty)} (${pct(down / pick.limit - 1)}). Most you can lose: ${money(pick.cost)}.`
         : `Most you can lose: ${money(pick.cost)}.`,
     ];
-    await notify(`${trading ? 'BUYING' : 'SIGNAL'} ${c.symbol} ${k.type.toUpperCase()} ${k.strike} ${k.expiry.slice(5)} @ ${pick.limit.toFixed(2)}`, plan.join('\n'));
+    await notify(`${trading ? 'BUYING' : 'SIGNAL'} ${c.symbol} ${k.type.toUpperCase()} ${k.strike} ${sd.sameDay ? '0DTE' : k.expiry.slice(5)} @ ${pick.limit.toFixed(2)}`, plan.join('\n'));
     let qty = pick.qty, price = pick.limit, orderId = null;
     if (trading) {
       let f;
@@ -180,7 +188,7 @@ export function createBot({
       await notify(`Filled ${qty} × ${k.symbol} @ ${price.toFixed(2)}`, `Cost ${money(price * 100 * qty)}.`);
     }
     ctx.st.trades++;
-    ctx.st.open.push(openPos(c, c.price, m, { contract: k.symbol, qty, optEntry: price, optLast: price, score: c.score, t0: now(), shadow: !trading, orderId }));
+    ctx.st.open.push(openPos(c, c.price, m, { contract: k.symbol, qty, optEntry: price, optLast: price, score: c.score, t0: now(), shadow: !trading, orderId, ...sd }));
     saveState(ctx.st);
     return true;
   }
