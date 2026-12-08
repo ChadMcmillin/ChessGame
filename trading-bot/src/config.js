@@ -15,7 +15,10 @@ export function loadEnv(url = new URL('../.env', import.meta.url)) {
 
 export function loadConfig(path) {
   const cfg = JSON.parse(readFileSync(path ?? new URL('../config.json', import.meta.url), 'utf8'));
-  cfg.watchlist = cfg.watchlist.map((s) => s.toUpperCase());
+  // `candidates` is the pool the morning screen picks from (older configs called it `watchlist`).
+  cfg.candidates = (cfg.candidates ?? cfg.watchlist).map((s) => s.toUpperCase());
+  delete cfg.watchlist;
+  cfg.screen = { enabled: true, optionGain: 0.5, maxMoveAtr: 0.5, holdMinutes: 60, maxSymbols: 10, ...cfg.screen };
   cfg.marketSymbols = cfg.marketSymbols.map((s) => s.toUpperCase());
   return cfg;
 }

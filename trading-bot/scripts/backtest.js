@@ -17,6 +17,7 @@ import { Alpaca } from '../src/alpaca.js';
 import { Day } from '../src/strategy.js';
 import { byDay, dailyBefore, mergeNews, prepNews, profilesFor, sessionLen, tagDaily } from '../src/data.js';
 import { bs, expiryWindow, occ, pickContract, sameDayRules } from '../src/options.js';
+import { rateSymbol, tracked } from '../src/screen.js';
 import { checkBar, openPos } from '../src/exits.js';
 import { entryBlock, newDay, recordClose } from '../src/risk.js';
 import { addDays, clockText, et, etTime } from '../src/time.js';
@@ -25,7 +26,7 @@ loadEnv();
 const args = process.argv.slice(2), opt = (k) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
 const cfg = loadConfig(opt('config'));
 const feed = opt('feed') || cfg.feed, nDays = +(opt('days') || 60), refresh = args.includes('--refresh');
-const syms = [...new Set([...cfg.watchlist, ...cfg.marketSymbols])];
+const syms = [...new Set([...cfg.candidates, ...cfg.marketSymbols])];
 const api = new Alpaca({ key: process.env.ALPACA_KEY_ID, secret: process.env.ALPACA_SECRET_KEY, dataUrl: process.env.ALPACA_DATA_URL, tradeUrl: process.env.ALPACA_TRADE_URL });
 const CACHE = new URL('../cache/', import.meta.url), OUT = new URL('../state/', import.meta.url);
 mkdirSync(CACHE, { recursive: true }); mkdirSync(OUT, { recursive: true });
@@ -58,7 +59,7 @@ for (let i = 0; i < rows.length; i += 5) {
   process.stdout.write(`\rLoading minute bars and news ${a} → ${b}…   `);
   const mins = await cached(`min-${tag}-${a}-${b}.json`, () => api.bars(syms, '1Min', etTime(a, '09:30'), etTime(b, '16:00'), feed));
   for (const s of syms) for (const [d, list] of byDay(mins[s] || [])) days[s].set(d, list);
-  const raw = await cached(`news-${cfg.watchlist.join('_')}-${a}-${b}.json`, () => api.news(cfg.watchlist, etTime(addDays(a, -1), '16:00'), etTime(b, '16:00')));
+  const raw = await cached(`news-${cfg.candidates.join('_')}-${a}-${b}.json`, () => api.news(cfg.candidates, etTime(addDays(a, -1), '16:00'), etTime(b, '16:00')));
   news = mergeNews(news, prepNews(raw));
 }
 console.log(`\rLoaded ${news.length} headlines.${' '.repeat(40)}`);
@@ -91,12 +92,25 @@ function modelChain(sym, dir, S, expiry, t, sigma) {
 }
 
 // ---------- replay ----------
-const trades = [], E = cfg.exits, B = cfg.budget, half = cfg.backtest.assumedSpreadPct / 2;
+const trades = [], E = cfg.exits, B = cfg.budget, half = cfg.backtest.assumedSpreadPct / 2, daysTracked = {};
+const sigmaOf = (st) => Math.max(0.12, (st?.rv || 0.3) * cfg.backtest.ivOverRealized);
+// The morning options screen on modeled option prices, as of 9:45 (prices up to 9:44 only).
+function screenDay(day, date) {
+  const t = etTime(date, '09:45');
+  const ratings = cfg.candidates.map((sym) => {
+    const st = day.stat[sym], spot = day.priceAt(sym, 14);
+    if (!st?.atr || !spot) return { symbol: sym, ok: false, moveAtr: Infinity, sides: {} };
+    const expiry = modelExpiry(sym, date, 15), sigma = sigmaOf(st);
+    return rateSymbol({ symbol: sym, spot, atr: st.atr, chain: [...modelChain(sym, 1, spot, expiry, t, sigma), ...modelChain(sym, -1, spot, expiry, t, sigma)], now: t, cfg });
+  });
+  return tracked(ratings, cfg.screen);
+}
 for (let i = 0; i < tests.length; i++) {
   const row = tests[i], date = row.date, prior = rows.slice(i, i + P);
   const prof = profilesFor(days, prior);
   const day = new Day({ date, cfg, daily: dailyBefore(daily, date), profiles: prof, closeMin: sessionLen(row) });
   for (const s of syms) day.add(s, days[s].get(date) || []);
+  if (cfg.screen.enabled) { day.symbols = screenDay(day, date); for (const s of day.symbols) daysTracked[s] = (daysTracked[s] || 0) + 1; }
   const from = etTime(addDays(date, -1), '16:00') - 864e5, to = etTime(date, '16:00');
   const dayNews = news.filter((n) => n.t >= from && n.t <= to);
   const barAt = Object.fromEntries(syms.map((s) => [s, new Map((day.bars[s] || []).map((b) => [b.m, b]))]));
@@ -126,7 +140,7 @@ for (let i = 0; i < tests.length; i++) {
     for (const c of cands.slice(0, 3)) {
       const nb = barAt[c.symbol].get(m + 1);
       if (!nb) continue;
-      const sigma = Math.max(0.12, (c.rv || 0.3) * cfg.backtest.ivOverRealized), expiry = modelExpiry(c.symbol, date, m);
+      const sigma = sigmaOf(c), expiry = modelExpiry(c.symbol, date, m);
       const p = pickContract({ dir: c.dir, spot: nb.o, chain: modelChain(c.symbol, c.dir, nb.o, expiry, day.tOf(m + 1), sigma), maxPremium: B.maxPremiumPerTrade, maxContracts: B.maxContracts, o: cfg.options });
       if (p.none) continue;
       pos = openPos(c, nb.o, m + 1, { k: p.contract, qty: p.qty, optEntry: p.contract.ask, sigma, score: c.score, ...sameDayRules(cfg.options, expiry, date) });
@@ -156,6 +170,7 @@ line('All', summary.all);
 for (const [k, s] of Object.entries(summary.bySetup)) line(k, s);
 console.log('');
 for (const [k, s] of Object.entries(summary.bySymbol).sort((a, b) => b[1].trades - a[1].trades)) line(k, s);
+if (cfg.screen.enabled) console.log(`\nDays each stock passed the options screen (of ${tests.length}): ${cfg.candidates.map((s) => `${s} ${daysTracked[s] || 0}`).join(', ')}`);
 console.log(`\nExits: ${Object.entries(summary.byReason).map(([k, v]) => `${k} ${v}`).join(', ')}`);
 console.log('Stock+ = stock moved the right way; Avg R = stock move in units of the stop distance (measured).');
 console.log('Opt win, $ columns = modeled option results (Black-Scholes, realised vol as IV, full spread paid). Not real fills.');

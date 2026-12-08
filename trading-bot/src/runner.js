@@ -10,7 +10,9 @@ import { expiryWindow, normChain, parseOcc, pickContract, pickExpiry, sameDayRul
 import { checkExit, openPos } from './exits.js';
 import { entryBlock, newDay, recordClose } from './risk.js';
 import { journal as writeJournal, stamp } from './notify.js';
-import { addDays, clockText, et, etTime, sleep } from './time.js';
+import { rateSymbol, screenLines, tracked } from './screen.js';
+import { atr } from './indicators.js';
+import { addDays, clockText, et, etTime, sinceOpen, sleep } from './time.js';
 
 export const SETUP_NAMES = { orb: 'opening-range breakout', vwap: 'VWAP pullback', news: 'news momentum' };
 export const describe = (c) => `${c.symbol} ${c.dir > 0 ? 'up' : 'down'} (${SETUP_NAMES[c.setup]}, score ${c.score})`;
@@ -23,7 +25,7 @@ export function createBot({
   api, cfg, mode = 'alerts', log = console.log, notify = async () => {}, now = Date.now, wait = sleep,
   stateDir = new URL('../state/', import.meta.url), journal = writeJournal, print = console.log,
 }) {
-  const syms = [...new Set([...cfg.watchlist, ...cfg.marketSymbols])];
+  const syms = [...new Set([...cfg.candidates, ...cfg.marketSymbols])];
   const trading = mode === 'paper' || mode === 'live';
   const stateUrl = new URL(`state-${mode}.json`, stateDir);
 
@@ -60,7 +62,8 @@ export function createBot({
     const tagged = Object.fromEntries(syms.map((s) => [s, tagDaily(daily[s] || [])]));
     const hist = prior.length ? await api.bars(syms, '1Min', etTime(prior[0].date, '09:30'), etTime(prior.at(-1).date, '16:00'), cfg.feed) : {};
     const days = Object.fromEntries(syms.map((s) => [s, byDay(hist[s] || [])]));
-    const day = new Day({ date, cfg, daily: dailyBefore(tagged, date), profiles: profilesFor(days, prior), closeMin: sessionLen(row) });
+    // With the screen on, nothing is tracked until it has run on live option quotes (9:31).
+    const day = new Day({ date, cfg, daily: dailyBefore(tagged, date), profiles: profilesFor(days, prior), closeMin: sessionLen(row), symbols: cfg.screen.enabled ? [] : [...cfg.candidates] });
     const missing = syms.filter((s) => !day.stat[s]?.atr);
     if (missing.length) log(`not enough daily history for ${missing.join(', ')}: they are skipped today`);
     const ctx = { day, date, news: [], newsSince: etTime(prior.at(-1)?.date ?? addDays(date, -1), '16:00') };
@@ -73,7 +76,7 @@ export function createBot({
     const got = await api.bars(syms, '1Min', day.tOf(from), until, cfg.feed);
     for (const [s, list] of Object.entries(got)) day.add(s, list);
     try {
-      ctx.news = mergeNews(ctx.news, prepNews(await api.news(cfg.watchlist, ctx.newsSince, until)));
+      ctx.news = mergeNews(ctx.news, prepNews(await api.news(cfg.candidates, ctx.newsSince, until)));
       ctx.newsSince = Math.max(ctx.newsSince, until - 10 * 60000); // overlap: stories can be indexed late
     } catch (e) { log(`news check failed: ${e.message}`); }
   }
@@ -97,21 +100,90 @@ export function createBot({
     } catch (e) { log(`option quote failed for ${sym}: ${e.message}`); return null; }
   }
 
-  async function chooseContract(ctx, c) {
-    const O = cfg.options, type = c.dir > 0 ? 'call' : 'put', lo = (c.price * 0.9).toFixed(2), hi = (c.price * 1.1).toFixed(2);
-    const w = expiryWindow(O, c.symbol, c.m);
+  // Option chain (one type, or calls and puts) for the expiry the bot would use for this symbol at minute m.
+  async function loadChain(symbol, spot, date, m, type) {
+    const w = expiryWindow(cfg.options, symbol, m), lo = (spot * 0.9).toFixed(2), hi = (spot * 1.1).toFixed(2);
     const contracts = await api.optionContracts({
-      underlying_symbols: c.symbol, status: 'active', type, strike_price_gte: lo, strike_price_lte: hi,
-      expiration_date_gte: addDays(ctx.date, w.minDte), expiration_date_lte: addDays(ctx.date, w.maxDte),
+      underlying_symbols: symbol, status: 'active', type, strike_price_gte: lo, strike_price_lte: hi,
+      expiration_date_gte: addDays(date, w.minDte), expiration_date_lte: addDays(date, w.maxDte),
     });
-    const exp = pickExpiry(contracts.map((k) => k.expiration_date), ctx.date, w.minDte, w.maxDte);
-    if (!exp) return { none: `no ${type}s listed ${w.minDte}-${w.maxDte} days out` };
-    const snaps = await api.optionChain(c.symbol, { feed: cfg.optionsFeed, type, expiration_date: exp, strike_price_gte: lo, strike_price_lte: hi });
-    const chain = normChain(snaps, contracts.filter((k) => k.expiration_date === exp));
+    const exp = pickExpiry(contracts.map((k) => k.expiration_date), date, w.minDte, w.maxDte);
+    if (!exp) return { none: `no ${type ? type + 's' : 'options'} listed ${w.minDte}-${w.maxDte} days out` };
+    const snaps = await api.optionChain(symbol, { feed: cfg.optionsFeed, type, expiration_date: exp, strike_price_gte: lo, strike_price_lte: hi });
+    return { exp, chain: normChain(snaps, contracts.filter((k) => k.expiration_date === exp)) };
+  }
+
+  async function chooseContract(ctx, c) {
+    const r = await loadChain(c.symbol, c.price, ctx.date, c.m, c.dir > 0 ? 'call' : 'put');
+    if (r.none) return r;
     const acct = trading ? await getAccount() : null;
     const cash = acct ? num(acct.options_buying_power) ?? num(acct.buying_power) ?? num(acct.cash) : null;
     const maxPremium = Math.min(cfg.budget.maxPremiumPerTrade, cash ?? Infinity);
-    return pickContract({ dir: c.dir, spot: c.price, chain, maxPremium, maxContracts: cfg.budget.maxContracts, o: O, now: now() });
+    return pickContract({ dir: c.dir, spot: c.price, chain: r.chain, maxPremium, maxContracts: cfg.budget.maxContracts, o: cfg.options, now: now() });
+  }
+
+  // ---------- the options screen (see screen.js) ----------
+  async function runScreen(date, m, stat, prices) {
+    const t = now(), out = [];
+    for (const sym of cfg.candidates) {
+      const spot = prices[sym], a = stat[sym]?.atr, base = { symbol: sym, spot, atr: a, atrPct: spot && a ? a / spot : null, ok: false, sides: {}, moveAtr: Infinity };
+      if (!(spot > 0) || !(a > 0)) { out.push({ ...base, why: 'no price history' }); continue; }
+      try {
+        const r = await loadChain(sym, spot, date, m);
+        out.push(r.none ? { ...base, why: r.none } : rateSymbol({ symbol: sym, spot, atr: a, chain: r.chain, now: t, cfg }));
+      } catch (e) { out.push({ ...base, why: `option chain failed: ${e.message}`, error: true }); }
+    }
+    return out;
+  }
+  const screenTimes = () => [1, ...(cfg.options.sameDay?.symbols?.length ? [sinceOpen(cfg.options.sameDay.lastEntry) + 1] : [])];
+  const screenDue = (ctx, m) => cfg.screen.enabled && m >= (ctx.screenRetryAt ?? 0) && screenTimes().some((x) => m >= x && (ctx.screenedAt ?? -1) < x);
+
+  async function screenStep(ctx, m) {
+    const prices = await stockPrices(cfg.candidates, ctx.day, m), ratings = await runScreen(ctx.date, m, ctx.day.stat, prices);
+    if (ratings.filter((r) => r.error).length <= ratings.length / 2) {
+      const keep = tracked(ratings, cfg.screen), first = ctx.screenedAt == null;
+      ctx.day.symbols = keep; ctx.screenedAt = m; ctx.screenRetryAt = null;
+      log(`Options screen at ${clockText(m + 1)}:`);
+      for (const l of screenLines(ratings, cfg)) log('  ' + l);
+      const changed = first || keep.join() !== (ctx.lastKeep || []).join();
+      ctx.lastKeep = keep;
+      if (changed) {
+        const skipped = ratings.filter((r) => !keep.includes(r.symbol)).map((r) => `${r.symbol} (${r.why || 'over maxSymbols'})`);
+        await notify(`Tracking ${keep.length ? keep.join(', ') : 'nothing'}`, `Options that move enough for a $${cfg.budget.maxPremiumPerTrade} trade.${skipped.length ? ' Skipped: ' + skipped.join('; ') + '.' : ''}`);
+      }
+      return;
+    }
+    screenFailed(ctx, m, 'most option chains could not be loaded');
+  }
+
+  // A failed screen is retried every 5 minutes. If it still hasn't worked by the first entry time, the
+  // bot tracks every candidate rather than none (each trade still has to pass the contract checks).
+  function screenFailed(ctx, m, why) {
+    const entry = sinceOpen(cfg.entryWindow.start) - 1; // the tick that decides the first possible entry
+    ctx.screenRetryAt = ctx.screenedAt == null && m < entry ? Math.min(m + 5, entry) : m + 5;
+    log(`options screen failed: ${why}; retrying at ${clockText(ctx.screenRetryAt + 1)}`);
+    if (ctx.screenedAt == null && !ctx.screenFallback && m >= entry) {
+      ctx.day.symbols = [...cfg.candidates]; ctx.screenFallback = true;
+      log('tracking every candidate until the screen works; each trade still has to pass the budget and contract checks');
+    }
+  }
+
+  // The screen outside a live session (the --screen command, and the closed-market scan): today's
+  // session if the market is open, otherwise the next one, with the latest quotes available.
+  async function previewScreen() {
+    const clock = await api.clock(), open = clock.is_open, date = et(open ? Date.parse(clock.timestamp) : Date.parse(clock.next_open)).date;
+    const m = open ? Math.floor((now() - etTime(date, '09:30')) / 60000) - 1 : 0;
+    const daily = await api.bars(cfg.candidates, '1Day', etTime(addDays(date, -120), '00:00'), etTime(date, '00:00'), cfg.feed);
+    const tagged = dailyBefore(Object.fromEntries(cfg.candidates.map((s) => [s, tagDaily(daily[s] || [])])), date);
+    const stat = Object.fromEntries(cfg.candidates.map((s) => [s, { atr: atr(tagged[s]) }]));
+    const prices = {};
+    try { for (const [s, v] of Object.entries((await api.stockSnapshots(cfg.candidates, cfg.feed)) || {})) prices[s] = +v?.latestTrade?.p || null; } catch (e) { log(`price check failed: ${e.message}`); }
+    for (const s of cfg.candidates) prices[s] ??= tagged[s]?.at(-1)?.c ?? null;
+    const ratings = await runScreen(date, m, stat, prices), S = cfg.screen;
+    print(`\nOptions screen for ${date}${open ? '' : ' (latest quotes before the open; the bot reruns it at 9:32 on live quotes)'}.`);
+    print(`Keeps stocks where the contract a $${cfg.budget.maxPremiumPerTrade} trade buys would gain ${Math.round(S.optionGain * 100)}% (after the spread) on a stock move of at most ${S.maxMoveAtr} ATR within ${S.holdMinutes} minutes.\n`);
+    for (const l of screenLines(ratings, cfg)) print(l);
+    return tracked(ratings, S);
   }
 
   // ---------- orders ----------
@@ -232,6 +304,9 @@ export function createBot({
       const prices = await stockPrices(st.open.map((p) => p.symbol), day, m);
       for (const pos of [...st.open]) await manage(ctx, pos, prices[pos.symbol], m);
     }
+    if (screenDue(ctx, m)) {
+      try { await screenStep(ctx, m); } catch (e) { screenFailed(ctx, m, e.message); }
+    }
     const cands = day.evaluate(m, { news: ctx.news, now: t }).filter((c) => c.score >= cfg.strategy.minScore);
     if (cands.length) {
       const block = entryBlock(st, { cfg, m, closeMin: day.closeMin, account: trading ? await getAccount() : null });
@@ -255,7 +330,7 @@ export function createBot({
     ctx.st = loadState(date);
     if (trading) { await getAccount(true); await reconcile(ctx); }
     if (once) return ctx;
-    log(`Watching ${cfg.watchlist.join(', ')} (${mode}). Limits: ${money(cfg.budget.maxPremiumPerTrade)} a trade, ${cfg.budget.maxTradesPerDay} trades a day, done for the day at -${money(cfg.budget.dailyLossLimit)}.`);
+    log(`Candidates: ${cfg.candidates.join(', ')} (${mode}).${cfg.screen.enabled ? ' The options screen picks which to track at 9:32 (after the first minute of trading).' : ''} Limits: ${money(cfg.budget.maxPremiumPerTrade)} a trade, ${cfg.budget.maxTradesPerDay} trades a day, done for the day at -${money(cfg.budget.dailyLossLimit)}.`);
     for (;;) {
       if (Math.floor((now() - ctx.day.openMs) / 60000) >= ctx.day.closeMin) break;
       try { await tick(ctx); } catch (e) { log(`check failed: ${e.message}`); }
@@ -280,6 +355,7 @@ export function createBot({
 
   async function scanNow(date, row) {
     const ctx = await session(date, row, { once: true }), t = now(), m = Math.floor((t - ctx.day.openMs) / 60000) - 1;
+    if (cfg.screen.enabled) ctx.day.symbols = await previewScreen();
     const mk = ctx.day.market(m);
     print(`\n${date} ${clockText(m + 1)} ET · market ${mk > 0 ? 'up' : mk < 0 ? 'down' : 'mixed'}\n`);
     table(ctx, m, t);
@@ -306,7 +382,8 @@ export function createBot({
     const date = row.date, close = etTime(date, String(row.close).slice(0, 5));
     log(`Market closed. Replaying the last session, ${date}…`);
     const ctx = await prepareDay(date, row, close), m = ctx.day.closeMin - 1;
-    print(`\n${date} at the close\n`);
+    if (cfg.screen.enabled) ctx.day.symbols = await previewScreen();
+    print(`\n${date} at the close${cfg.screen.enabled ? ', for the stocks the screen tracks' : ''}\n`);
     table(ctx, m, close);
     print(`\nSignals during ${date} at or above ${cfg.strategy.minScore} (before the one-position and daily limits):`);
     let n = 0;
@@ -346,5 +423,5 @@ export function createBot({
     }
   }
 
-  return { run, session, tick, prepareDay, enter, manage, scanNow, scanLast, loadState, saveState };
+  return { run, session, tick, prepareDay, enter, manage, scanNow, scanLast, previewScreen, loadState, saveState };
 }

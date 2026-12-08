@@ -13,7 +13,7 @@ import { cfg, DATE, OPEN } from './helpers.js';
 import { fakeAlpaca } from './fake-alpaca.js';
 
 async function runDay(mode) {
-  const c = cfg(); c.watchlist = ['NVDA', 'SPY', 'QQQ'];
+  const c = cfg(); c.candidates = ['NVDA', 'SPY', 'QQQ'];
   const clock = { t: OPEN + 20000 }, api = fakeAlpaca(clock), trades = [], alerts = [];
   const bot = createBot({
     api, cfg: c, mode, now: () => clock.t, wait: async (ms) => { clock.t += ms; },
@@ -53,6 +53,28 @@ test('alerts mode: same signal, no orders, the trade is tracked on quotes', asyn
   assert.equal(trades.length, 2);
   assert.equal(trades[0].mode, 'alerts'); assert.equal(trades[0].reason, 'target');
   assert.ok(alerts.some((a) => /^SIGNAL NVDA CALL/.test(a)) && alerts.some((a) => /^EXIT /.test(a)));
+});
+
+test('options screen: retried every 5 minutes while chains fail; every candidate tracked from 9:44 until it works', async () => {
+  const c = cfg(); c.candidates = ['NVDA', 'SPY', 'QQQ'];
+  const clock = { t: OPEN + 20000 }, api = fakeAlpaca(clock), logs = [], alerts = [];
+  const chain = api.optionChain;
+  api.optionChain = async (...a) => { if (clock.t < OPEN + 30 * 60000) throw new Error('service unavailable'); return chain(...a); };
+  const bot = createBot({
+    api, cfg: c, mode: 'alerts', now: () => clock.t, wait: async (ms) => { clock.t += ms; },
+    stateDir: pathToFileURL(mkdtempSync(join(tmpdir(), 'tb-')) + '/'), journal: () => {},
+    log: (x) => logs.push(x), notify: async (title) => alerts.push(title), print: () => {},
+  });
+  await bot.session(DATE, { date: DATE, open: '09:30', close: '16:00' });
+  const fails = logs.filter((l) => /^options screen failed/.test(l)), at = (l) => { const [h, mm] = /retrying at (\d+):(\d+)/.exec(l).slice(1); return h * 60 + +mm; };
+  assert.ok(fails.length >= 4, logs.join('\n'));
+  const tries = [9 * 60 + 32, ...fails.map(at)]; // the first try is at 9:32; each failure names the next
+  for (let i = 1; i < tries.length; i++) assert.ok(tries[i] - tries[i - 1] <= 5 && tries[i] > tries[i - 1]);
+  assert.ok(tries.includes(9 * 60 + 45), 'one retry lands on the first entry minute');
+  const fallback = logs.findIndex((l) => /^tracking every candidate/.test(l)), screened = logs.findIndex((l) => /^Options screen at/.test(l));
+  assert.ok(fallback > 0 && logs.filter((l) => /^tracking every candidate/.test(l)).length === 1);
+  assert.ok(screened > fallback, 'the screen ran once chains loaded again');
+  assert.ok(alerts.some((a) => /^Tracking /.test(a)));
 });
 
 test('Alpaca client: headers, query, pagination and errors', async () => {

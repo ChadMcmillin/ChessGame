@@ -17,8 +17,9 @@ import { newsFor } from './news.js';
 import { etTime, sinceOpen } from './time.js';
 
 export class Day {
-  constructor({ date, cfg, daily = {}, profiles = {}, closeMin = 390 }) {
-    this.date = date; this.cfg = cfg; this.closeMin = closeMin;
+  // symbols: what to look for setups in (the morning screen's picks); SPY/QQQ are always read for direction.
+  constructor({ date, cfg, daily = {}, profiles = {}, closeMin = 390, symbols = cfg.candidates }) {
+    this.date = date; this.cfg = cfg; this.closeMin = closeMin; this.symbols = symbols;
     this.openMs = etTime(date, '09:30');
     this.profiles = profiles;
     this.bars = {}; this.cache = {};
@@ -156,7 +157,7 @@ export class Day {
   // Every live setup after minute m, best first. news: scored headlines (see news.js).
   evaluate(m, { news = [], now = this.tOf(m + 1) } = {}) {
     const S = this.cfg.strategy, out = [], mk = this.market(m), spy = this.ctx(this.cfg.marketSymbols[0], m);
-    for (const sym of this.cfg.watchlist) {
+    for (const sym of this.symbols) {
       const c = this.ctx(sym, m);
       if (!c || c.stale) continue;
       const ns = newsFor(news, sym, now);
@@ -199,8 +200,8 @@ export class Day {
   mark(cand) { if (cand.key) this.fired.add(cand.key); this.lastSignal[cand.symbol] = cand.m; }
 
   // Watchlist snapshot for status lines and the --once scan.
-  status(m, news = [], now = this.tOf(m + 1)) {
-    return this.cfg.watchlist.map((sym) => {
+  status(m, news = [], now = this.tOf(m + 1), list = this.symbols) {
+    return list.map((sym) => {
       const c = this.ctx(sym, m);
       if (!c) return { symbol: sym };
       const ns = newsFor(news, sym, now);

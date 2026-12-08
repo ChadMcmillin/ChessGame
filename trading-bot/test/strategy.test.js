@@ -5,7 +5,7 @@ import { atr, vwapSeries, volumeProfile, realizedVol } from '../src/indicators.j
 import { scoreItem } from '../src/news.js';
 import { cfg, DATE, OPEN, dailyBars, flatProfile, minuteBars, path } from './helpers.js';
 
-const small = () => { const c = cfg(); c.watchlist = ['NVDA', 'SPY', 'QQQ']; return c; };
+const small = () => { const c = cfg(); c.candidates = ['NVDA', 'SPY', 'QQQ']; return c; };
 function day(c = small()) {
   const daily = { NVDA: dailyBars(100, 2), SPY: dailyBars(600, 6), QQQ: dailyBars(500, 5) };
   const profiles = { NVDA: flatProfile(1000), SPY: flatProfile(1000), QQQ: flatProfile(1000) };

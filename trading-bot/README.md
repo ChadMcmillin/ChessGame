@@ -1,8 +1,9 @@
-# Trading bot: intraday options on SPY, QQQ, NVDA and big tech
+# Trading bot: intraday options on SPY, QQQ, NVDA and other tech stocks
 
 A systematic day-trading bot. During market hours it checks once a minute:
 
-- **Watches**: SPY, QQQ, NVDA, AAPL, MSFT, AMZN, META, GOOGL, TSLA, AMD, AVGO (edit `watchlist` in `config.json`).
+- **Screens** a pool of 22 candidates each morning (SPY, QQQ, NVDA, AMD, TSLA, AAPL and other tech; `candidates` in
+  `config.json`) and tracks only those whose options move enough for a $100 trade (below).
 - **Reads**: live minute bars, the news feed (Benzinga headlines through Alpaca), and SPY/QQQ as the market's direction.
 - **Looks for** three rule-based setups (below). When one lines up, it picks one affordable, liquid call or put.
 - **Sends** the full trade plan: why, entry, stop, target, contract, cost, and what the option might be worth at the target and at the stop.
@@ -27,6 +28,7 @@ It is separate from the sports apps in this repository and shares no code with t
    ```
    cp .env.example .env      # then paste your key ID and secret into .env
    npm test                  # checks the rules on made-up data (no keys needed)
+   npm run screen            # which stocks pass the options screen today, and why the others don't
    npm run scan              # one look now; when the market is closed it replays the last session
    ```
 
@@ -34,7 +36,8 @@ It is separate from the sports apps in this repository and shares no code with t
 
 | Command | What it does |
 | --- | --- |
-| `npm run scan` | One look at the watchlist now, with any live setups and the contract it would buy. When the market is closed it replays the last session and lists every signal. |
+| `npm run screen` | The options screen on the latest quotes: for each candidate, the contract $100 would buy and how far the stock must move for it to gain 50%. Takes a few seconds; run it any time. |
+| `npm run scan` | The screen, then one look at the stocks that pass, with any live setups and the contract it would buy. When the market is closed it replays the last session and lists every signal. |
 | `npm start` | Runs all day in **alerts** mode: no orders. It sends each trade plan and follows it on live option quotes, so every signal gets a result in `state/journal.csv`. |
 | `npm run paper` | Same, but places the orders in your Alpaca **paper** account (real quotes, fake money). |
 | `npm run backtest` | Replays the last 60 sessions minute by minute (`-- --days=120` for more). See below. |
@@ -51,6 +54,38 @@ trades, while still managing anything open. Delete it to resume. Ctrl-C stops th
 open position stays open at Alpaca, and the bot picks it back up when restarted.
 
 ## How it decides
+
+**Which stocks it tracks**, in `src/screen.js`. A big stock move is useless if the option the budget
+can buy barely moves with it. So the bot doesn't watch a fixed list. It screens the `candidates` pool
+each morning and keeps only stocks whose affordable options respond to a normal move:
+
+1. For each stock it finds the call and the put it would actually buy today, using the same rules as a
+   real trade (below): $100 or less, delta at least 0.20, spread under 10%, at least 100 open interest.
+   If either side has none, the stock is out. This drops the high-priced names. On a $400+ stock,
+   $100 only buys contracts so far out of the money that they need a huge move to pay off.
+2. It prices those two contracts at their own implied volatility and works out how far the stock has
+   to move, within 60 minutes, for the contract to gain 50% after paying the bid-ask spread. If that is
+   more than half the stock's average daily range (0.5 ATR), the stock is out. This drops slow stocks
+   whose options barely react.
+3. It tracks the stocks left, the most responsive first, at most 10.
+
+The screen runs at 9:32, once the first minute of trading has given real quotes, and again at 1:32 pm, when
+SPY and QQQ switch from same-day to next-day contracts. Each run goes in `state/bot.log` as a table with the
+reason for every stock left out, and an alert says which stocks are tracked when the list changes. If
+the option quotes can't be loaded, it retries every 5 minutes. If it still hasn't worked by 9:45, it
+tracks every candidate until it does, and each trade still has to pass the contract checks.
+
+| Setting (`config.json` → `screen`) | Default | Meaning |
+| --- | --- | --- |
+| `optionGain` | 0.5 | The option gain to test for (50%) |
+| `maxMoveAtr` | 0.5 | The largest stock move allowed to get it, in daily ATRs |
+| `holdMinutes` | 60 | Within how long |
+| `maxSymbols` | 10 | Most stocks tracked at once |
+| `enabled` | true | `false` tracks every candidate all day |
+
+Which names pass changes with each day's prices and volatility: the cheaper the stock and the more it
+moves, the better its chance. SPY and QQQ usually pass on same-day contracts; high-priced stocks
+usually don't. Raising `budget.maxPremiumPerTrade` lets more of them through. `npm run screen` shows today's list.
 
 **Setups**, in `src/strategy.js`. Each one is "buy calls" when it points up and "buy puts" when it points down.
 
@@ -124,6 +159,8 @@ trade once 3 are used.
 `npm run backtest` loads Alpaca's historical minute bars and headlines (cached in `cache/`) and replays
 each session through the same strategy, limits and exit rules. At each minute it uses only what was
 known then. It prints results per setup and per symbol and writes every trade to `state/backtest.json`.
+It applies the options screen each day at 9:45 on modeled option prices, and prints how many days each
+candidate passed.
 
 - **Measured:** the stock side. Entries fill at the next minute's open. When one minute touches both
   the stop and the target, it assumes the stop was hit first. `Stock+` and `Avg R` are real results
@@ -148,9 +185,10 @@ If a setup does not show a positive average R over a few months, turn it off in 
 
 ## Files
 
-- `config.json`: watchlist, limits and every strategy setting.
+- `config.json`: the candidate pool, screen settings, limits and every strategy setting.
 - `src/bot.js`: the command line.
 - `src/runner.js`: the minute-by-minute loop, orders and alerts.
+- `src/screen.js`: the morning options screen.
 - `src/strategy.js`, `src/news.js`, `src/options.js`, `src/exits.js`, `src/risk.js`: the rules.
 - `src/alpaca.js`: the Alpaca API client.
 - `scripts/backtest.js`: the backtest.

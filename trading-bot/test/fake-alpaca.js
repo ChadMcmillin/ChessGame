@@ -11,7 +11,7 @@ export function fakeAlpaca(clock) {
     SPY: minuteBars(path([[0, 600], [389, 606]]), { wick: 0.01 }),
     QQQ: minuteBars(path([[0, 500], [389, 505]]), { wick: 0.01 }),
   };
-  const base = { NVDA: 100, SPY: 600, QQQ: 500 }, iv = { NVDA: 0.5, SPY: 0.15, QQQ: 0.18 };
+  const base = { NVDA: 100, SPY: 600, QQQ: 500 }, iv = { NVDA: 0.5, SPY: 0.15, QQQ: 0.18 }, atrPct = { NVDA: 0.03, SPY: 0.02, QQQ: 0.02 };
   const strikes = (u) => Array.from({ length: 2 * Math.round(base[u] * 0.05) + 1 }, (_, i) => Math.round(base[u] * 0.95) + i);
   const done = (s) => today[s].filter((b) => b.t + 60000 <= clock.t);
   const last = (s) => done(s).at(-1)?.c ?? base[s];
@@ -29,7 +29,7 @@ export function fakeAlpaca(clock) {
     bars: async (syms, tf, start, end) => {
       const out = {};
       for (const s of syms) {
-        if (tf === '1Day') out[s] = dailyBars(base[s], base[s] / 50);
+        if (tf === '1Day') out[s] = dailyBars(base[s], base[s] * atrPct[s]);
         else if (start < OPEN) out[s] = weekdays(addDays(DATE, -20), addDays(DATE, -1)).flatMap((r) => minuteBars(Array(390).fill(base[s]), { vol: 1000 }).map((b) => ({ ...b, t: b.t - OPEN + etTime(r.date, '09:30') })));
         else out[s] = done(s).filter((b) => b.t >= start && b.t <= end);
       }
@@ -38,8 +38,8 @@ export function fakeAlpaca(clock) {
     stockSnapshots: async (syms) => Object.fromEntries(syms.map((s) => [s, { latestTrade: { p: last(s) } }])),
     news: async () => [],
     optionContracts: async (q) => ['2026-12-08', '2026-12-09', '2026-12-11'].filter((e) => e >= q.expiration_date_gte && e <= q.expiration_date_lte)
-      .flatMap((e) => strikes(q.underlying_symbols).map((k) => ({ symbol: occ(q.underlying_symbols, e, q.type, k), expiration_date: e, open_interest: '5000' }))),
-    optionChain: async (u, q) => Object.fromEntries(strikes(u).map((k) => occ(u, q.expiration_date, q.type, k)).map((s) => [s, quote(s)])),
+      .flatMap((e) => (q.type ? [q.type] : ['call', 'put']).flatMap((type) => strikes(q.underlying_symbols).map((k) => ({ symbol: occ(q.underlying_symbols, e, type, k), expiration_date: e, open_interest: '5000' })))),
+    optionChain: async (u, q) => Object.fromEntries((q.type ? [q.type] : ['call', 'put']).flatMap((type) => strikes(u).map((k) => occ(u, q.expiration_date, type, k))).map((s) => [s, quote(s)])),
     optionSnapshots: async (syms) => Object.fromEntries(syms.map((s) => [s, quote(s)])),
     placeOrder: async (o) => {
       const id = 'o' + (orders.size + 1), px = o.type === 'limit' ? +o.limit_price : quote(o.symbol).latestQuote.bp;

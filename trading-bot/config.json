@@ -1,18 +1,36 @@
 {
   "mode": "alerts",
-  "watchlist": [
+  "candidates": [
     "SPY",
     "QQQ",
     "NVDA",
-    "AAPL",
-    "MSFT",
-    "AMZN",
-    "META",
-    "GOOGL",
-    "TSLA",
     "AMD",
-    "AVGO"
+    "TSLA",
+    "AAPL",
+    "AMZN",
+    "GOOGL",
+    "META",
+    "MSFT",
+    "AVGO",
+    "PLTR",
+    "MU",
+    "INTC",
+    "ARM",
+    "MRVL",
+    "SMCI",
+    "SHOP",
+    "UBER",
+    "COIN",
+    "HOOD",
+    "SOFI"
   ],
+  "screen": {
+    "enabled": true,
+    "optionGain": 0.5,
+    "maxMoveAtr": 0.5,
+    "holdMinutes": 60,
+    "maxSymbols": 10
+  },
   "marketSymbols": [
     "SPY",
     "QQQ"
